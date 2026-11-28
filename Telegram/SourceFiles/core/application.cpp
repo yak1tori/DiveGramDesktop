@@ -107,7 +107,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/boxes/confirm_box.h"
 #include "core/cached_webview_availability.h"
 #include "test/test_agent.h"
+#include "divegram/divegram_performance.h"
+#include "divegram/divegram_settings.h"
 
+#include <QtGui/QFontDatabase>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QMimeDatabase>
 #include <QtGui/QGuiApplication>
@@ -319,7 +322,22 @@ void Application::run() {
 
 	startLocalStorage();
 
-	style::SetCustomFont(settings().customFontFamily());
+	DiveGram::ApplyPerformanceMode();
+
+	for (const auto &weight : {
+		u"Regular"_q,
+		u"Medium"_q,
+		u"SemiBold"_q,
+		u"Bold"_q,
+	}) {
+		QFontDatabase::addApplicationFont(
+			u":/gui/fonts/Inter-"_q + weight + u".ttf"_q);
+	}
+	auto fontFamily = settings().customFontFamily();
+	if (fontFamily.isEmpty() && DiveGram::Settings::Get().interFont()) {
+		fontFamily = u"Inter"_q;
+	}
+	style::SetCustomFont(fontFamily);
 	style::internal::StartFonts();
 
 	Test::ApplyStartupOverrides();

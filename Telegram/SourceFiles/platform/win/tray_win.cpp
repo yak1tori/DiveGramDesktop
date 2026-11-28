@@ -93,9 +93,9 @@ bool DarkTasbarValueValid/* = false*/;
 	const auto ym = image.height() / 16.;
 	p.setBrush(color);
 	p.setPen(Qt::NoPen);
-	p.drawEllipse(QRectF( // cx=3.9, cy=12.7, r=2.2
-		1.7 * xm,
-		10.5 * ym,
+	p.drawEllipse(QRectF( // cx=2.2, cy=2.2, r=2.2
+		0 * xm,
+		0 * ym,
 		4.4 * xm,
 		4.4 * ym));
 	return image;

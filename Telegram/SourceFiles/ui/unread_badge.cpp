@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "lang/lang_keys.h"
 #include "ui/painter.h"
+#include "divegram/divegram_badges.h"
 #include "ui/rect.h"
 #include "ui/power_saving.h"
 #include "ui/text/text_custom_emoji.h"
@@ -248,6 +249,36 @@ PeerBadge::PeerBadge() = default;
 PeerBadge::~PeerBadge() = default;
 
 int PeerBadge::drawGetWidth(Painter &p, Descriptor &&descriptor) {
+	constexpr auto kDefaultBadgeSize = 16;
+	constexpr auto kBadgeSkip = 3;
+
+	const auto peer = descriptor.peer;
+	if (!DiveGram::HasBadge(peer)) {
+		return drawGetWidthBase(p, std::move(descriptor));
+	}
+	const auto badgeSize = descriptor.premium
+		? descriptor.premium->height()
+		: kDefaultBadgeSize;
+	const auto myWidth = badgeSize + kBadgeSkip;
+	const auto rect = descriptor.rectForName;
+	const auto nameWidth = descriptor.nameWidth;
+	const auto tint = descriptor.premiumFg
+		? QColor((*descriptor.premiumFg)->c)
+		: QColor(128, 128, 128);
+
+	// Leave room for our badge, the standard ones are laid out before it.
+	const auto reduced = rect.width() - myWidth;
+	descriptor.rectForName.setWidth(reduced);
+	const auto baseWidth = drawGetWidthBase(p, std::move(descriptor));
+
+	const auto x = rect.x()
+		+ std::min(nameWidth + baseWidth, reduced)
+		+ kBadgeSkip;
+	DiveGram::PaintBadge(p, peer, x, rect.y(), badgeSize, tint);
+	return baseWidth + myWidth;
+}
+
+int PeerBadge::drawGetWidthBase(Painter &p, Descriptor &&descriptor) {
 	Expects(descriptor.customEmojiRepaint != nullptr);
 
 	const auto peer = descriptor.peer;

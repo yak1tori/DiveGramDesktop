@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_premium.h"
 #include "api/api_sensitive_content.h"
 #include "api/api_transcribes.h"
+#include "divegram/divegram_edits.h"
 #include "lang/lang_keys.h"
 #include "calls/calls_instance.h" // Core::App().calls().joinGroupCall.
 #include "history/view/history_view_item_preview.h"
@@ -19,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_gift_onchain_offer.h"
 #include "history/history_item_bot_invite.h"
 #include "history/history_item_components.h"
+#include "divegram/divegram_emoji.h"
 #include "history/history_item_helpers.h"
 #include "history/history_unread_things.h"
 #include "history/history.h"
@@ -2443,6 +2445,9 @@ void HistoryItem::clearMainView() {
 void HistoryItem::applyEdition(HistoryMessageEdition &&edition) {
 	if (_isServiceMessage) {
 		return;
+	}
+	if (edition.editDate > 0 && !edition.savePreviousMedia) {
+		DiveGram::RecordEdit(this, edition.textWithEntities.text);
 	}
 	history()->session().ephemeralMessages().revertAnchored(this);
 
@@ -4872,6 +4877,7 @@ void HistoryItem::clearRichPage() {
 }
 
 void HistoryItem::setTextValue(TextWithEntities text, bool force) {
+	DiveGram::ExpandEmojiLinks(text);
 	if (const auto processId = Spellchecker::TryHighlightSyntax(text)) {
 		_flags |= MessageFlag::InHighlightProcess;
 		history()->owner().registerHighlightProcess(processId, this);

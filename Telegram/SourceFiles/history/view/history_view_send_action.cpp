@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_instance.h" // Instance::supportChoosingStickerReplacement
 #include "lang/lang_keys.h"
 #include "ui/effects/animations.h"
+#include "divegram/divegram_typing.h"
 #include "ui/text/text_options.h"
 #include "ui/painter.h"
 #include "styles/style_dialogs.h"
@@ -250,7 +251,7 @@ bool SendActionPainter::updateNeedsAnimating(crl::time now, bool force) {
 				(end(_typing) - 1)->first->firstName);
 		} else if (typingCount) {
 			newTypingString = _history->peer->isUser()
-				? tr::lng_typing(tr::now)
+				? DiveGram::PrivateTypingText(begin(_typing)->first)
 				: tr::lng_user_typing(
 					tr::now,
 					lt_user,

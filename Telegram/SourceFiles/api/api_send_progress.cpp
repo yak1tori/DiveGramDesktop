@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/unixtime.h"
 #include "data/data_peer_values.h"
 #include "apiwrap.h"
+#include "divegram/divegram_settings.h"
 
 namespace Api {
 namespace {
@@ -109,6 +110,10 @@ bool SendProgressManager::updated(const Key &key, bool doing) {
 }
 
 void SendProgressManager::send(const Key &key, int progress) {
+	if (DiveGram::Settings::Get().hideTyping()
+		&& key.type != SendProgressType::Speaking) {
+		return;
+	}
 	if (skipRequest(key)) {
 		return;
 	}

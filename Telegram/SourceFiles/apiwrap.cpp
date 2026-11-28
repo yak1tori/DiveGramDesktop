@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_chat_links.h"
 #include "api/api_chat_participants.h"
 #include "api/api_cloud_password.h"
+#include "divegram/divegram_emoji.h"
 #include "api/api_communities.h"
 #include "api/api_hash.h"
 #include "api/api_invite_links.h"
@@ -4849,6 +4850,7 @@ void ApiWrap::sendMessage(
 		history,
 		_session->user()).flags;
 	TextUtilities::PrepareForSending(left, prepareFlags);
+	DiveGram::CollapseEmojiToLinks(_session, left);
 
 	auto lastMessage = (HistoryItem*)nullptr;
 

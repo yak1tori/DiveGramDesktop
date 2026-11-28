@@ -79,7 +79,9 @@ include(cmake/test_iv_editor_table_grid.cmake)
 include(cmake/test_wallet_card_tint.cmake)
 include(cmake/test_wallet_phrase_shares.cmake)
 
-set_target_properties(Telegram PROPERTIES AUTOMOC ON)
+set_target_properties(Telegram PROPERTIES
+    AUTOMOC ON
+    MSVC_DEBUG_INFORMATION_FORMAT "Embedded")
 
 target_link_libraries(Telegram
 PRIVATE
@@ -2056,6 +2058,22 @@ PRIVATE
     settings/sections/settings_business.h
     settings/sections/settings_calls.cpp
     settings/sections/settings_calls.h
+    settings/sections/settings_divegram.cpp
+    settings/sections/settings_divegram.h
+    divegram/divegram_settings.cpp
+    divegram/divegram_settings.h
+    divegram/divegram_deleted.cpp
+    divegram/divegram_deleted.h
+    divegram/divegram_edits.cpp
+    divegram/divegram_edits.h
+    divegram/divegram_typing.cpp
+    divegram/divegram_typing.h
+    divegram/divegram_emoji.cpp
+    divegram/divegram_emoji.h
+    divegram/divegram_badges.cpp
+    divegram/divegram_badges.h
+    divegram/divegram_performance.cpp
+    divegram/divegram_performance.h
     settings/settings_codes.cpp
     settings/settings_codes.h
     settings/settings_common_session.h

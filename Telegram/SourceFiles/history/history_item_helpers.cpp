@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/stickers/data_custom_emoji.h"
 #include "data/notify/data_notify_settings.h"
 #include "data/data_channel.h"
+#include "divegram/divegram_settings.h"
 #include "data/data_chat.h"
 #include "data/data_changes.h"
 #include "data/data_document.h"
@@ -762,7 +763,9 @@ void ConfirmDeleteSelectedEphemeral(
 TextWithEntities DropDisallowedCustomEmoji(
 		not_null<PeerData*> to,
 		TextWithEntities text) {
-	if (to->session().premium() || to->isSelf()) {
+	if (to->session().premium()
+		|| to->isSelf()
+		|| DiveGram::Settings::Get().emojiBridge()) {
 		return text;
 	}
 	const auto isLocalIconEmoji = [](const EntityInText &entity) {

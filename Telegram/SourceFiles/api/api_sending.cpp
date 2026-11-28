@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_channel.h" // ChannelData::addsSignature.
 #include "data/data_user.h" // UserData::name
 #include "data/data_session.h"
+#include "divegram/divegram_emoji.h"
 #include "data/data_file_origin.h"
 #include "data/data_forum.h"
 #include "data/data_histories.h"
@@ -1040,6 +1041,7 @@ struct ConfirmedLocalFile {
 		history,
 		session->user()).flags;
 	TextUtilities::PrepareForSending(caption, prepareFlags);
+	DiveGram::CollapseEmojiToLinks(session, caption);
 	TextUtilities::Trim(caption);
 	return caption;
 }

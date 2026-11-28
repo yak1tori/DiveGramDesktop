@@ -35,6 +35,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "iv/iv_rich_page.h"
 #include "core/application.h"
 #include "apiwrap.h"
+#include "divegram/divegram_settings.h"
 
 namespace Data {
 namespace {
@@ -731,8 +732,12 @@ void Histories::sendReadRequests() {
 			DEBUG_LOG(("Reading: skipping zero till."));
 			continue;
 		} else if (state.willReadWhen <= now) {
-			DEBUG_LOG(("Reading: sending with till %1."
-				).arg(state.willReadTill.bare));
+			if (DiveGram::Settings::Get().hideReadFor(history->peer)) {
+				state.willReadTill = 0;
+				state.willReadWhen = 0;
+				continue;
+			}
+			DEBUG_LOG(("Reading: sending with till %1.").arg(state.willReadTill.bare));
 			sendReadRequest(history, state);
 		} else if (!next || *next > state.willReadWhen) {
 			DEBUG_LOG(("Reading: scheduling for later send."));

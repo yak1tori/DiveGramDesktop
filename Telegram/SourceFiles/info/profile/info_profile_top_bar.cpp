@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/peers/edit_peer_info_box.h" // EditPeerInfoBox::Available.
 #include "boxes/peers/edit_forum_topic_box.h"
 #include "boxes/peers/manage_community_box.h"
+#include "divegram/divegram_badges.h"
 #include "boxes/moderate_messages_box.h"
 #include "boxes/report_messages_box.h"
 #include "boxes/star_gift_box.h"
@@ -2214,6 +2215,12 @@ void TopBar::updateTitlePosition(float64 progressCurrent) {
 	if (verifiedWidget || badgeWidget) {
 		badgesWidth += st::infoVerifiedCheckPosition.x();
 	}
+	const auto diveShown = DiveGram::HasBadge(_peer);
+	const auto diveSize = std::max(16, _title->height() * 4 / 5);
+	const auto diveWidth = diveShown
+		? (diveSize + st::infoVerifiedCheckPosition.x())
+		: 0;
+	badgesWidth += diveWidth;
 	const auto titleWidth = width()
 		- interpolatedPadding
 		- reservedRight
@@ -2246,6 +2253,7 @@ void TopBar::updateTitlePosition(float64 progressCurrent) {
 		totalElementsWidth += st::infoVerifiedCheckPosition.x();
 	}
 	totalElementsWidth += botVerifySkip;
+	totalElementsWidth += diveWidth;
 
 	auto titleLeft = anim::interpolate(
 		titleMostLeft,
@@ -2270,6 +2278,36 @@ void TopBar::updateTitlePosition(float64 progressCurrent) {
 			badgeLeft + (badgeWidget ? badgeWidget->width() : 0),
 			badgeTop,
 			badgeBottom);
+	}
+	if (diveShown && !_diveBadge) {
+		_diveBadge = Ui::CreateChild<Ui::RpWidget>(this);
+		_diveBadge->setAttribute(Qt::WA_TransparentForMouseEvents);
+		_diveBadge->paintRequest() | rpl::on_next([=] {
+			auto p = QPainter(_diveBadge);
+			const auto light = _diveBadge->property("diveLight").toBool();
+			DiveGram::PaintBadge(
+				p,
+				_peer,
+				0,
+				0,
+				_diveBadge->width(),
+				light ? QColor(255, 255, 255) : st::windowFg->c);
+		}, _diveBadge->lifetime());
+	}
+	if (_diveBadge) {
+		_diveBadge->setVisible(diveShown);
+		if (diveShown) {
+			_diveBadge->setProperty("diveLight", progressCurrent > 0.5);
+			_diveBadge->resize(diveSize, diveSize);
+			_diveBadge->move(
+				badgeLeft
+					+ (badgeWidget ? badgeWidget->width() : 0)
+					+ (verifiedWidget ? verifiedWidget->width() : 0)
+					+ st::infoVerifiedCheckPosition.x(),
+				badgeTop
+					+ std::max(0, (badgeBottom - badgeTop - diveSize) / 2));
+			_diveBadge->update();
+		}
 	}
 }
 

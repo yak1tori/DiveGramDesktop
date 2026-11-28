@@ -134,6 +134,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_file_click_handler.h"
 #include "data/data_histories.h"
 #include "data/data_changes.h"
+#include "divegram/divegram_deleted.h"
+#include "divegram/divegram_edits.h"
 #include "dialogs/ui/dialogs_video_userpic.h"
 #include "styles/style_chat.h"
 #include "styles/style_menu_icons.h"
@@ -1645,7 +1647,7 @@ void HistoryInner::paintEvent(QPaintEvent *e) {
 			context.fullMessageSelected = selection.fullMessageSelected;
 			context.messageSelection = selection.messageSelection;
 			context.highlight = _widget->itemHighlight(view->data());
-			view->draw(p, context);
+			DiveGram::PaintMaybeDeleted(p, view, [&] { view->draw(p, context); });
 			processPainted(view, top, height);
 
 			top += height;
@@ -1714,7 +1716,7 @@ void HistoryInner::paintEvent(QPaintEvent *e) {
 				context.fullMessageSelected = selection.fullMessageSelected;
 				context.messageSelection = selection.messageSelection;
 				context.highlight = _widget->itemHighlight(item);
-				view->draw(p, context);
+				DiveGram::PaintMaybeDeleted(p, view, [&] { view->draw(p, context); });
 				processPainted(view, top, height);
 			}
 			top += height;
@@ -3074,6 +3076,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 					highlightId);
 			}, &st::menuIconViewReplies);
 		}
+		DiveGram::AddEditHistoryAction(_menu.get(), item, controller);
 		const auto t = base::unixtime::now();
 		const auto editItem = (albumPartItem && albumPartItem->allowsEdit(t))
 			? albumPartItem

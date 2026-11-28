@@ -47,25 +47,25 @@ rpl::producer<TextWithEntities> Text2() {
 		lt_gpl_link,
 		rpl::single(tr::link(
 			"GNU GPL",
-			"https://github.com/telegramdesktop/tdesktop/blob/master/LICENSE")),
+			"https://github.com/yak1tori/DiveGramDesktop/blob/dev/LICENSE")),
 		lt_github_link,
 		rpl::single(tr::link(
 			"GitHub",
-			"https://github.com/telegramdesktop/tdesktop")),
+			"https://github.com/yak1tori/DiveGramDesktop")),
 		tr::marked);
 }
 
 rpl::producer<TextWithEntities> Text3() {
 	return tr::lng_about_text3(
 		lt_faq_link,
-		tr::lng_about_text3_faq(tr::url(telegramFaqLink())),
+		tr::lng_about_text3_faq(tr::url(u"https://t.me/divefaq"_q)),
 		tr::marked);
 }
 
 } // namespace
 
 void AboutBox(not_null<Ui::GenericBox*> box) {
-	box->setTitle(u"Telegram Desktop"_q);
+	box->setTitle(u"DiveGram Desktop"_q);
 
 	auto layout = box->verticalLayout();
 
@@ -107,10 +107,10 @@ void AboutBox(not_null<Ui::GenericBox*> box) {
 			box->getDelegate()->show(
 				Ui::MakeInformBox(
 					"The link to the current private alpha "
-					"version of Telegram Desktop was copied "
+					"version of DiveGram Desktop was copied "
 					"to the clipboard."));
 		} else {
-			File::OpenUrl(Core::App().changelogLink());
+			File::OpenUrl(u"https://t.me/DiveGramReleases"_q);
 		}
 	});
 

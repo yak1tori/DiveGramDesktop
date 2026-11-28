@@ -1,5 +1,13 @@
 <RCC>
   <qresource prefix="/gui">
+    <file alias="fonts/Inter-Regular.ttf">../../fonts/Inter-Regular.ttf</file>
+    <file alias="fonts/Inter-Medium.ttf">../../fonts/Inter-Medium.ttf</file>
+    <file alias="fonts/Inter-SemiBold.ttf">../../fonts/Inter-SemiBold.ttf</file>
+    <file alias="fonts/Inter-Bold.ttf">../../fonts/Inter-Bold.ttf</file>
+    <file alias="badges/badges.json">../../badges/badges.json</file>
+    <file alias="badges/badge_1.png">../../badges/badge_1.png</file>
+    <file alias="badges/badge_2.png">../../badges/badge_2.png</file>
+    <file alias="badges/badge_3.png">../../badges/badge_3.png</file>
     <file alias="art/background.tgv">../../art/background.tgv</file>
     <file alias="art/bg_thumbnail.png">../../art/bg_thumbnail.png</file>
     <file alias="art/bg_initial.jpg">../../art/bg_initial.jpg</file>

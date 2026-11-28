@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/options.h"
 #include "base/qt/qt_key_modifiers.h"
 #include "base/unixtime.h"
+#include "divegram/divegram_badges.h"
 #include "core/application.h"
 #include "core/click_handler_types.h" // ClickHandlerContext
 #include "core/ui_integration.h"
@@ -1621,6 +1622,10 @@ QSize Message::performCountOptimalSize() {
 					+ (_fromNameStatus
 						? st::dialogsPremiumIcon.icon.width()
 						: 0)
+					+ ((from && DiveGram::HasBadge(from))
+						? (st::msgNameFont->height
+							+ st::msgServiceFont->spacew)
+						: 0)
 					+ st::msgPadding.right();
 				if (via && !displayForwardedFrom()) {
 					namew += st::msgServiceFont->spacew + via->maxWidth
@@ -2594,10 +2599,14 @@ void Message::paintFromName(
 	const auto viaSkipWidth = viaShown
 		? (via->width + st::msgServiceFont->spacew)
 		: 0;
+	const auto diveBadge = from && DiveGram::HasBadge(from);
+	const auto diveBadgeWidth = diveBadge
+		? (st::msgNameFont->height + st::msgServiceFont->spacew)
+		: 0;
 	const auto nameAvailableWidth = std::max(
 		((statusWidth && availableWidth > statusWidth)
 			? (availableWidth - statusWidth)
-			: availableWidth) - viaSkipWidth,
+			: availableWidth) - viaSkipWidth - diveBadgeWidth,
 		0);
 	if (statusWidth && availableWidth > statusWidth) {
 		const auto x = availableLeft
@@ -2671,12 +2680,28 @@ void Message::paintFromName(
 		.availableWidth = nameAvailableWidth,
 		.elisionLines = 1,
 	});
+	if (diveBadge && availableWidth > diveBadgeWidth) {
+		const auto badgeX = availableLeft
+			+ nameWidth
+			+ (_fromNameStatus
+				? (statusWidth + st::msgServiceFont->spacew)
+				: 0)
+			+ st::msgServiceFont->spacew;
+		DiveGram::PaintBadge(
+			p,
+			from,
+			badgeX,
+			trect.top(),
+			st::msgNameFont->height,
+			nameFg);
+	}
 	const auto skipWidth = nameWidth
 		+ (_fromNameStatus
 			? (st::dialogsPremiumIcon.icon.width()
 				+ st::msgServiceFont->spacew)
 			: 0)
-		+ st::msgServiceFont->spacew;
+		+ st::msgServiceFont->spacew
+		+ diveBadgeWidth;
 	availableLeft += skipWidth;
 	availableWidth -= skipWidth;
 
@@ -4335,10 +4360,14 @@ bool Message::getStateFromName(
 		const auto viaSkipWidth = viaShown
 			? (via->width + st::msgServiceFont->spacew)
 			: 0;
+		const auto diveBadge = from && DiveGram::HasBadge(from);
+		const auto diveBadgeWidth = diveBadge
+			? (st::msgNameFont->height + st::msgServiceFont->spacew)
+			: 0;
 		const auto nameAvailableWidth = std::max(
 			((statusWidth && availableWidth > statusWidth)
 				? (availableWidth - statusWidth)
-				: availableWidth) - viaSkipWidth,
+				: availableWidth) - viaSkipWidth - diveBadgeWidth,
 			0);
 		const auto nameWidth = std::min(
 			nameText->maxWidth(),
@@ -4372,7 +4401,8 @@ bool Message::getStateFromName(
 				? (st::dialogsPremiumIcon.icon.width()
 					+ st::msgServiceFont->spacew)
 				: 0)
-			+ st::msgServiceFont->spacew;
+			+ st::msgServiceFont->spacew
+			+ diveBadgeWidth;
 		availableLeft += skipWidth;
 		availableWidth -= skipWidth;
 

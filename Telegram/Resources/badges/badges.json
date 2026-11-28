@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "badges": {
+    "badge_1": {
+      "title": "Этот человек поддержал разработку DiveGram",
+      "image": "https://raw.githubusercontent.com/sdvgshni/kfkfkdfkkedk/main/badges/badge_1.png",
+      "filled": false
+    },
+    "badge_2": {
+      "title": "Этот человек является одним из разработчиков DiveGram",
+      "image": "https://raw.githubusercontent.com/sdvgshni/kfkfkdfkkedk/main/badges/badge_2.png",
+      "filled": true
+    },
+    "badge_3": {
+      "title": "Этот человек является первым бета-тестером DiveGram",
+      "image": "https://raw.githubusercontent.com/sdvgshni/kfkfkdfkkedk/main/badges/badge_3.png",
+      "filled": true
+    }
+  },
+  "users": {
+    "1449798682": "badge_1",
+    "5454995128": "badge_3",
+    "1474610225": "badge_1",
+    "1952520327": "badge_1",
+    "1326973638": "badge_1",
+    "1706500998": "badge_1",
+    "8466107875": "badge_1",
+    "5122981892": "badge_1",
+    "1092550803": "badge_1",
+    "8698838221": "badge_1",
+    "7350891835": "badge_1",
+    "8435796193": "badge_1",
+    "7732948154": "badge_2",
+    "6303494431": "badge_2"
+  }
+}

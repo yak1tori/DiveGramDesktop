@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_ringtones.h"
 #include "api/api_text_entities.h"
 #include "api/api_user_privacy.h"
+#include "divegram/divegram_typing.h"
 #include "api/api_unread_things.h"
 #include "api/api_transcribes.h"
 #include "main/main_session.h"
@@ -78,6 +79,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/boxes/confirm_box.h"
 #include "apiwrap.h"
 #include "ui/text/format_values.h" // Ui::FormatPhone
+#include "divegram/divegram_settings.h"
 
 namespace Api {
 namespace {
@@ -597,7 +599,7 @@ void Updates::differenceDone(const MTPupdates_Difference &result) {
 		stateDone(d.vstate());
 	} break;
 	case mtpc_updates_differenceTooLong: {
-		LOG(("API Error: updates.differenceTooLong is not supported by Telegram Desktop!"));
+		LOG(("API Error: updates.differenceTooLong is not supported by DiveGram Desktop!"));
 	} break;
 	};
 }
@@ -1110,11 +1112,11 @@ void Updates::updateOnline(crl::time lastNonIdleTime, bool gotOtherOffline) {
 		_lastSetOnline = ms;
 		if (!Core::Quitting()) {
 			_onlineRequest = api().request(MTPaccount_UpdateStatus(
-				MTP_bool(!isOnline)
+				MTP_bool(!isOnline || DiveGram::Settings::Get().hideOnline())
 			)).send();
 		} else {
 			_onlineRequest = api().request(MTPaccount_UpdateStatus(
-				MTP_bool(!isOnline)
+				MTP_bool(!isOnline || DiveGram::Settings::Get().hideOnline())
 			)).done([=] {
 				Core::App().quitPreventFinished();
 			}).fail([=] {
@@ -1224,6 +1226,19 @@ void Updates::handleSendActionUpdate(
 		from->asUser(),
 		action,
 		when);
+	if (action.type() == mtpc_sendMessageTypingAction) {
+		DiveGram::HandleGroupTyping(
+			history,
+			from->asUser(),
+			[&](not_null<History*> direct) {
+				session().data().sendActionManager().registerFor(
+					direct,
+					MsgId(),
+					from->asUser(),
+					action,
+					when);
+			});
+	}
 }
 
 void Updates::handleEmojiInteraction(

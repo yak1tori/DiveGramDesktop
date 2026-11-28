@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/business/data_shortcut_messages.h"
 #include "data/components/scheduled_messages.h"
 #include "data/components/welcome_messages.h"
+#include "divegram/divegram_emoji.h"
 #include "data/data_file_origin.h"
 #include "data/data_histories.h"
 #include "data/data_saved_sublist.h"
@@ -316,10 +317,12 @@ mtpRequestId EditMessage(
 	const auto session = &item->history()->session();
 	const auto api = &session->api();
 
-	const auto text = textWithEntities.text;
+	auto converted = textWithEntities;
+	DiveGram::CollapseEmojiToLinks(session, converted);
+	const auto text = converted.text;
 	const auto sentEntities = EntitiesToMTP(
 		session,
-		textWithEntities.entities,
+		converted.entities,
 		ConvertOption::SkipLocal);
 	const auto media = item->media();
 

@@ -80,12 +80,9 @@ FilteredCommandLineArguments::FilteredCommandLineArguments(
 	}
 
 #ifdef Q_OS_WIN
-	// WHY: as in Qt 5, GDI draws at dpr 1 following the system smoothing,
-	// and unlike DirectWrite it doesn't keep every font file mapped.
+	// WHY: DiveGram always uses FreeType for smooth text rendering.
 	pushArgument("-platform");
-	pushArgument((OptionFreeType.value() || OptionHighDpiDownscale.value())
-		? "windows:fontengine=freetype"
-		: "windows:fontengine=gdi");
+	pushArgument("windows:fontengine=freetype");
 #elif defined Q_OS_MACOS
 	if (OptionFreeType.value() || OptionHighDpiDownscale.value()) {
 		pushArgument("-platform");

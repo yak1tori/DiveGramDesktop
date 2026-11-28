@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_text_entities.h"
 #include "base/timer_rpl.h"
 #include "core/application.h"
+#include "divegram/divegram_settings.h"
 #include "storage/localstorage.h"
 #include "storage/storage_account.h"
 #include "storage/storage_user_photos.h"
@@ -652,7 +653,8 @@ bool UserData::isFake() const {
 }
 
 bool UserData::isPremium() const {
-	return flags() & UserDataFlag::Premium;
+	return (flags() & UserDataFlag::Premium)
+		|| (isSelf() && DiveGram::Settings::Get().localPremium());
 }
 
 bool UserData::isBotInlineGeo() const {

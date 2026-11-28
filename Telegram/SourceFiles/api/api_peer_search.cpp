@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_session.h"
 #include "dialogs/ui/chat_search_in.h" // IsHashOrCashtagSearchQuery
 #include "main/main_session.h"
+#include "divegram/divegram_settings.h"
 
 namespace Api {
 namespace {
@@ -121,6 +122,9 @@ void PeerSearch::requestSponsored() {
 					.additionalInfo = TextWithEntities::Simple(
 						qs(data.vadditional_info().value_or_empty())),
 				});
+			}
+			if (DiveGram::Settings::Get().hideAds()) {
+				parsed.sponsored.clear();
 			}
 			finishSponsored(requestId, std::move(parsed));
 		});

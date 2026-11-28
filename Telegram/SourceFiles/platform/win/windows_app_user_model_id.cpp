@@ -345,10 +345,12 @@ bool checkInstalled(QString path = {}) {
 		}
 	}
 
-	const auto installed = u"Telegram Desktop/Telegram.lnk"_q;
+	const auto installed = u"DiveGram Desktop/Telegram.lnk"_q;
 	const auto old = u"Telegram Win (Unofficial)/Telegram.lnk"_q;
+	const auto oldDesktop = u"Telegram Desktop/Telegram.lnk"_q;
 	return validateShortcutAt(path + installed)
-		|| validateShortcutAt(path + old);
+		|| validateShortcutAt(path + old)
+		|| validateShortcutAt(path + oldDesktop);
 }
 
 bool ValidateShortcut() {

@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_item.h"
 #include "history/history_item_components.h"
 #include "history/history_item_helpers.h"
+#include "divegram/divegram_deleted.h"
 #include "history/history_streamed_drafts.h"
 #include "history/history_top_message_hint.h"
 #include "history/history_translation.h"
@@ -1904,7 +1905,8 @@ void History::addEdgesToSharedMedia() {
 	}
 }
 
-void History::addOlderSlice(const QVector<MTPMessage> &slice) {
+void History::addOlderSlice(const QVector<MTPMessage> &originalSlice) {
+	const auto slice = DiveGram::RestoreDeleted(this, originalSlice);
 	if (slice.isEmpty()) {
 		_loadedAtTop = true;
 		checkLocalMessages();
@@ -1953,7 +1955,8 @@ void History::addCreatedOlderSlice(
 	addToSharedMedia(items);
 }
 
-void History::addNewerSlice(const QVector<MTPMessage> &slice) {
+void History::addNewerSlice(const QVector<MTPMessage> &originalSlice) {
+	const auto slice = DiveGram::RestoreDeleted(this, originalSlice);
 	bool wasLoadedAtBottom = loadedAtBottom();
 
 	if (slice.isEmpty()) {
