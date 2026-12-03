@@ -1,7 +1,7 @@
 @echo off
 setlocal
 set "MSBUILD=C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\amd64\MSBuild.exe"
-set "PROJ=D:\DiveGram\tdesktop\out\Telegram\Telegram.vcxproj"
+set "PROJ=C:\DiveGram\tdesktop\out\Telegram\Telegram.vcxproj"
 
 echo ============================================
 echo  DiveGram Debug x64

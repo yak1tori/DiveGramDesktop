@@ -1,9 +1,13 @@
+#define ReleasePath "D:\DiveGram\tdesktop\out\Release"
+#define MyBuildTarget "win64" ; варианты: win64, win32 или winarm
+#define MyAppVersion "1.0.0"
+#define MyAppVersionFull "1.0.0"
 #define MyAppShortName "DiveGram"
 #define MyAppName "DiveGram Desktop"
 #define MyAppPublisher "DiveGram Devs"
 #define MyAppURL "https://desktop.telegram.org"
 #define MyAppExeName "Telegram.exe"
-#define MyAppId "53F49750-6209-4FBF-9CA8-7A333C87D1ED"
+#define MyAppId "022579F7-D7D5-49A4-9DEB-0E056AF9DD4A"
 #define CurrentYear GetDateTimeString('yyyy','','')
 
 [Setup]
@@ -34,7 +38,7 @@ CloseApplications=force
 DisableDirPage=no
 DisableProgramGroupPage=no
 WizardStyle=modern
-SignTool=sha256
+;SignTool=sha256
 
 #ifndef MyOutputBaseFilename
   #if MyBuildTarget == "winarm"
@@ -79,7 +83,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#ReleasePath}\Telegram.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#ReleasePath}\Updater.exe"; DestDir: "{app}"; Flags: ignoreversion
+;Source: "{#ReleasePath}\Updater.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#ReleasePath}\{#ModulesFolder}\TelegramWidgetHelper.exe"; DestDir: "{app}\{#ModulesFolder}"; Flags: ignoreversion
 #if MyBuildTarget != "winarm"
 Source: "{#ReleasePath}\{#ModulesFolder}\d3d\d3dcompiler_47.dll"; DestDir: "{app}\{#ModulesFolder}\d3d"; Flags: ignoreversion

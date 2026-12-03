@@ -398,7 +398,10 @@ void SendButton::paintSchedule(QPainter &p, bool over) {
 }
 
 void SendButton::paintSlowmode(QPainter &p) {
-	p.setFont(st::normalFont);
+	// smaller font so the timer fits into the round button
+	auto font = st::normalFont->f;
+	font.setPixelSize(11);
+	p.setFont(font);
 	p.setPen(st::windowSubTextFg);
 	p.drawText(
 		rect().marginsRemoved(st::historySlowmodeCounterMargins),

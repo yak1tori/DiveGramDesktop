@@ -28,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/shadow.h"
 #include "window/section_widget.h"
+#include "divegram/divegram_glass.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
 #include "styles/style_chat.h"
@@ -275,7 +276,10 @@ void FillSponsoredMessageBar(
 
 	const auto draw = [=](QPainter &p) {
 		const auto r = widget->rect();
-		p.fillRect(r, st::historyPinnedBg);
+		DiveGram::PaintGlass(
+		p,
+		QRectF(r).adjusted(8, 3, -8, -3),
+		14.);
 		widget->paintRipple(p, 0, 0);
 		const auto leftPadding = st::msgReplyBarSkip + st::msgReplyBarSkip;
 		const auto rightPadding = st::msgReplyBarSkip;

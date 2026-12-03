@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_info.h" // st::topBarArrowPadding, like TopBarWidget.
 #include "styles/style_window.h" // st::columnMinimalWidthLeft
 #include "styles/palette.h"
+#include "divegram/divegram_glass.h"
 
 #include <QtGui/QtEvents>
 
@@ -34,11 +35,11 @@ RequestsBar::RequestsBar(
 	_wrap.hide(anim::type::instant);
 	_shadow->hide();
 
-	_wrap.entity()->paintRequest(
-	) | rpl::on_next([=](QRect clip) {
-		QPainter(_wrap.entity()).fillRect(clip, st::historyPinnedBg);
-	}, lifetime());
-	_wrap.setAttribute(Qt::WA_OpaquePaintEvent);
+	// _wrap.entity()->paintRequest(
+	// ) | rpl::on_next([=](QRect clip) {
+	// 	QPainter(_wrap.entity()).fillRect(clip, st::historyPinnedBg);
+	// }, lifetime());
+	// _wrap.setAttribute(Qt::WA_OpaquePaintEvent);
 
 	auto copy = std::move(
 		content
@@ -135,7 +136,10 @@ void RequestsBar::setupInner() {
 }
 
 void RequestsBar::paint(Painter &p) {
-	p.fillRect(_inner->rect(), st::historyComposeAreaBg);
+	DiveGram::PaintGlass(
+		p,
+		QRectF(_inner->rect()).adjusted(8, 3, -8, -3),
+		14.);
 
 	const auto userpicsSize = st::historyRequestsUserpics.size;
 	const auto userpicsTop = st::lineWidth + (st::historyRequestsHeight

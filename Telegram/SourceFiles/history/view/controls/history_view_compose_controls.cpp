@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/random.h"
 #include "base/timer_rpl.h"
 #include "base/unixtime.h"
+#include "divegram/divegram_glass.h"
 #include "base/weak_ptr.h"
 #include "boxes/star_gift_box.h"
 #include "boxes/compose_ai_box.h"
@@ -398,7 +399,10 @@ void FieldHeader::init() {
 	) | rpl::on_next([=] {
 		Painter p(this);
 		p.setInactive(_show->paused(Window::GifPauseReason::Any));
-		p.fillRect(rect(), st::historyComposeAreaBg);
+		DiveGram::PaintGlass(
+			p,
+			QRectF(rect()).adjusted(8, 4, -8, -4),
+			16.);
 
 		const auto position = st::historyReplyIconPosition;
 		if (_suggestOptions) {
@@ -2922,10 +2926,55 @@ void ComposeControls::init() {
 	_wrap->paintRequest(
 	) | rpl::on_next([=](QRect clip) {
 		auto p = QPainter(_wrap.get());
-		paintBackground(p, _wrap->rect(), clip);
+		if (_backgroundRect) {
+			paintBackground(p, _wrap->rect(), clip);
+			return;
+		}
+
+		// DiveGram: floating glass shapes over the chat background.
+		constexpr auto kHalf = 20;
+		constexpr auto kCircle = 38;
+		const auto send = _send->geometry();
+		const auto fieldRect = _field->geometry();
+		const auto centerY = send.y() + send.height() / 2;
+		const auto pillLeft = fieldRect.x() + 3;
+		const auto pillRight = send.x() - 3;
+		const auto pillTop = std::min(centerY - kHalf, fieldRect.y() - 4);
+		const auto pillBottom = centerY + kHalf;
+		if (pillRight > pillLeft) {
+			DiveGram::PaintGlass(
+				p,
+				QRectF(
+					pillLeft,
+					pillTop,
+					pillRight - pillLeft,
+					pillBottom - pillTop),
+				std::min((pillBottom - pillTop) / 2., double(kHalf)));
+		}
+		const auto circle = [&](const QRect &button) {
+			DiveGram::PaintGlass(
+				p,
+				QRectF(
+					button.x() + (button.width() - kCircle) / 2.,
+					centerY - kCircle / 2.,
+					kCircle,
+					kCircle),
+				kCircle / 2.);
+		};
+		if (_attachToggle && !_attachToggle->isHidden()) {
+			circle(_attachToggle->geometry());
+		}
+		if (_sendAs && !_sendAs->isHidden()) {
+			circle(_sendAs->geometry());
+		}
+		if (!_send->isHidden()) {
+			circle(send);
+		}
+		
+
 	}, _wrap->lifetime());
 
-
+	
 	_header->editMsgIdValue(
 	) | rpl::on_next([=](const auto &id) {
 		unregisterDraftSources();
@@ -5150,7 +5199,7 @@ void ComposeControls::updateControlsGeometry(QSize size) {
 		}
 	}
 
-	const auto buttonsTop = size.height() - _st.attach.height;
+	const auto buttonsTop = size.height() - _st.attach.height - 6;
 
 	auto left = 0;
 	if (commentsShown) {

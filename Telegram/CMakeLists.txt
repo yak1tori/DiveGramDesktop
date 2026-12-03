@@ -2074,6 +2074,12 @@ PRIVATE
     divegram/divegram_badges.h
     divegram/divegram_performance.cpp
     divegram/divegram_performance.h
+    divegram/divegram_mention_all.cpp
+    divegram/divegram_mention_all.h
+    divegram/divegram_glass.cpp
+    divegram/divegram_glass.h
+    divegram/divegram_tabbar.cpp
+    divegram/divegram_tabbar.h
     settings/settings_codes.cpp
     settings/settings_codes.h
     settings/settings_common_session.h

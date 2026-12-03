@@ -27,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "ui/painter.h"
+#include "divegram/divegram_glass.h"
 #include "ui/text/text_utilities.h"
 #include "ui/ui_utility.h"
 #include "ui/widgets/buttons.h"
@@ -397,7 +398,10 @@ void BottomControls::setupAboutHiddenAuthor() {
 		auto p = QPainter(_aboutHiddenAuthor.get());
 		auto rect = _aboutHiddenAuthor->rect();
 
-		p.fillRect(rect, st::historyReplyBg);
+		DiveGram::PaintGlass(
+		p,
+		QRectF(rect).adjusted(8, 3, -8, -3),
+		14.);
 
 		p.setFont(st::normalFont);
 		p.setPen(st::windowSubTextFg);

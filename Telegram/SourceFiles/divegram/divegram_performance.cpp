@@ -22,6 +22,7 @@ void ApplyPerformanceMode() {
 		process,
 		enabled ? BELOW_NORMAL_PRIORITY_CLASS : NORMAL_PRIORITY_CLASS);
 
+#ifdef PROCESS_POWER_THROTTLING_CURRENT_VERSION
 	auto state = PROCESS_POWER_THROTTLING_STATE();
 	state.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
 	state.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
@@ -33,6 +34,7 @@ void ApplyPerformanceMode() {
 		ProcessPowerThrottling,
 		&state,
 		sizeof(state));
+#endif
 #endif
 }
 

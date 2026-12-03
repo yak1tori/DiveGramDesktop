@@ -1318,10 +1318,10 @@ historyTextStyle: TextStyle(defaultTextStyle) {
 }
 historyComposeField: InputField(defaultInputField) {
 	style: historyTextStyle;
-	textMargins: margins(0px, 0px, 0px, 0px);
+	textMargins: margins(14px, 0px, 0px, 0px);
 	textAlign: align(left);
 	textFg: historyComposeAreaFg;
-	textBg: historyComposeAreaBg;
+	textBg: transparent;
 	heightMin: 36px;
 	heightMax: 72px;
 	placeholderFg: placeholderFg;
@@ -1425,7 +1425,7 @@ historyAttachEmojiInner: IconButton(historyAttach) {
 }
 historyAttachEmoji: EmojiButton {
 	inner: historyAttachEmojiInner;
-	bg: historyComposeAreaBg;
+	bg: transparent;
 	lineFg: historyEmojiCircleFg;
 	lineFgOver: historyEmojiCircleFgOver;
 }
@@ -1630,7 +1630,7 @@ defaultRestrictionLabel: FlatLabel(defaultFlatLabel) {
 defaultSendAsButton: SendAsButton {
 	width: 44px;
 	height: 46px;
-	size: 28px;
+	size: 34px;
 	activeBg: activeButtonBg;
 	activeFg: activeButtonFg;
 	cross: CrossAnimation {
@@ -1666,7 +1666,7 @@ defaultChooseSendAs: ChooseSendAs {
 defaultComposeControls: ComposeControls {
 	bg: historyComposeAreaBg;
 	radius: 0px;
-	padding: margins(historySendRight, historySendPadding, historySendRight, historySendPadding);
+	padding: margins(historySendRight, 0px, historySendRight, 18px);
 
 	field: historyComposeField;
 	send: historySend;

@@ -8483,7 +8483,7 @@ void HistoryWidget::updateControlsGeometry() {
 		topShadowLeft,
 		_topBar->bottomNoMargins(),
 		width - topShadowLeft - topShadowRight,
-		st::lineWidth);
+		0);
 }
 
 void HistoryWidget::itemRemoved(not_null<const HistoryItem*> item) {

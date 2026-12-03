@@ -325,7 +325,6 @@ void Application::run() {
 	DiveGram::ApplyPerformanceMode();
 
 	for (const auto &weight : {
-		u"Regular"_q,
 		u"Medium"_q,
 		u"SemiBold"_q,
 		u"Bold"_q,
@@ -340,6 +339,13 @@ void Application::run() {
 	style::SetCustomFont(fontFamily);
 	style::internal::StartFonts();
 
+	// put the folders under the search field once, like on android
+	if (!DiveGram::Settings::Get().foldersTopDone()) {
+		settings().setChatFiltersHorizontal(true);
+		DiveGram::Settings::Get().setFoldersTopDone(true);
+		saveSettingsDelayed();
+	}
+	
 	Test::ApplyStartupOverrides();
 
 	ValidateScale();

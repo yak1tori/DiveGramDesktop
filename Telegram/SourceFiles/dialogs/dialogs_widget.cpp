@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/stories/media_stories_post.h"
 #include "dialogs/ui/dialogs_stories_list.h"
 #include "dialogs/ui/dialogs_suggestions.h"
+#include "divegram/divegram_tabbar.h"
 #include "dialogs/ui/dialogs_top_bar_suggestion_content.h"
 #include "dialogs/dialogs_inner_widget.h"
 #include "dialogs/dialogs_search_from_controllers.h"
@@ -4763,6 +4764,35 @@ void Widget::updateControlsGeometry() {
 				buttonHeight);
 		}
 	};
+	// floating tab bar over the bottom of the chat list
+	{
+		const auto showDiveBar = (_layout == Layout::Main)
+			&& !_childList
+			&& (narrowRatio == 0.);
+		if (showDiveBar && !_diveTabBar) {
+			_diveTabBar = DiveGram::CreateTabBar(
+				this,
+				controller(),
+				_scroll.data(),
+				[=] { _scroll->scrollToY(0); });
+			_scroll->scrollTopChanges(
+			) | rpl::on_next([=] {
+				_diveTabBar->update();
+			}, _diveTabBar->lifetime());
+		}
+		if (_diveTabBar) {
+			_diveTabBar->setVisible(showDiveBar);
+			if (showDiveBar) {
+				const auto barHeight = DiveGram::TabBarHeight();
+				_diveTabBar->setGeometry(
+					0,
+					height() - barHeight,
+					barw,
+					barHeight);
+				_diveTabBar->raise();
+			}
+		}
+	}
 	putBottomButton(_updateTelegram);
 	putBottomButton(_downloadBar);
 	putBottomButton(_loadMoreChats);

@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "styles/style_chat_helpers.h"
 #include "styles/style_window.h" // st::columnMinimalWidthLeft
+#include "divegram/divegram_glass.h"
 
 namespace Ui {
 
@@ -27,11 +28,11 @@ MoreChatsBar::MoreChatsBar(
 	_wrap.hide(anim::type::instant);
 	_shadow->hide();
 
-	_wrap.entity()->paintRequest(
-	) | rpl::on_next([=](QRect clip) {
-		QPainter(_wrap.entity()).fillRect(clip, st::historyPinnedBg);
-	}, lifetime());
-	_wrap.setAttribute(Qt::WA_OpaquePaintEvent);
+	// _wrap.entity()->paintRequest(
+	// ) | rpl::on_next([=](QRect clip) {
+	// 	QPainter(_wrap.entity()).fillRect(clip, st::historyPinnedBg);
+	// }, lifetime());
+	// _wrap.setAttribute(Qt::WA_OpaquePaintEvent);
 
 	auto copy = std::move(
 		content
@@ -111,7 +112,10 @@ void MoreChatsBar::setupInner() {
 }
 
 void MoreChatsBar::paint(Painter &p) {
-	p.fillRect(_inner->rect(), st::historyComposeAreaBg);
+	DiveGram::PaintGlass(
+		p,
+		QRectF(_inner->rect()).adjusted(8, 3, -8, -3),
+		14.);
 
 	const auto width = std::max(
 		_inner->width(),

@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/wrap/fade_wrap.h"
 #include "styles/style_chat_helpers.h"
 #include "styles/palette.h"
+#include "divegram/divegram_glass.h"
 
 #include <QtGui/QtEvents>
 
@@ -29,19 +30,22 @@ PinnedBar::PinnedBar(
 	_wrap.hide(anim::type::instant);
 	_shadow->hide();
 
-	_shadow->showOn(rpl::combine(
-		_wrap.shownValue(),
-		_wrap.heightValue(),
-		rpl::mappers::_1 && rpl::mappers::_2 > 0
-	) | rpl::filter([=](bool shown) {
-		return (shown == _shadow->isHidden());
-	}));
+	// _shadow->showOn(rpl::combine(
+	// 	_wrap.shownValue(),
+	// 	_wrap.heightValue(),
+	// 	rpl::mappers::_1 && rpl::mappers::_2 > 0
+	// ) | rpl::filter([=](bool shown) {
+	// 	return (shown == _shadow->isHidden());
+	// }));
 
 	_wrap.entity()->paintRequest(
-	) | rpl::on_next([=](QRect clip) {
-		QPainter(_wrap.entity()).fillRect(clip, st::historyPinnedBg);
+	) | rpl::on_next([=](QRect) {
+		auto p = QPainter(_wrap.entity());
+		DiveGram::PaintGlass(
+			p,
+			QRectF(_wrap.entity()->rect()).adjusted(4, 2, -4, -2),
+			10.);
 	}, lifetime());
-	_wrap.setAttribute(Qt::WA_OpaquePaintEvent);
 
 	if (customEmojiPausedChanges) {
 		std::move(

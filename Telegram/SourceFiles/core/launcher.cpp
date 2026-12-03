@@ -80,9 +80,22 @@ FilteredCommandLineArguments::FilteredCommandLineArguments(
 	}
 
 #ifdef Q_OS_WIN
-	// WHY: DiveGram always uses FreeType for smooth text rendering.
+	// WHY: GDI is the default Windows font engine. For experiments the
+	// DIVEGRAM_FONTENGINE environment variable (gdi, directwrite or
+	// freetype) overrides it without changing the code.
 	pushArgument("-platform");
-	pushArgument("windows:fontengine=freetype");
+	{
+		static auto engine = QByteArray();
+		const auto value = qgetenv("DIVEGRAM_FONTENGINE").toLower();
+		if (value == "gdi" || value == "directwrite" || value == "freetype") {
+			engine = QByteArray("windows:fontengine=") + value;
+		} else if (OptionFreeType.value() || OptionHighDpiDownscale.value()) {
+			engine = "windows:fontengine=freetype";
+		} else {
+			engine = "windows:fontengine=gdi";
+		}
+		pushArgument(engine.constData());
+	}
 #elif defined Q_OS_MACOS
 	if (OptionFreeType.value() || OptionHighDpiDownscale.value()) {
 		pushArgument("-platform");

@@ -64,6 +64,7 @@ public:
 	}
 	// Whether read marks must not be sent for this chat.
 	[[nodiscard]] bool hideReadFor(not_null<PeerData*> peer) const;
+	[[nodiscard]] bool foldersTopDone() const { return _foldersTopDone; }
 
 	void setHideOnline(bool value);
 	void setHideRead(bool value);
@@ -80,6 +81,7 @@ public:
 	void setHideReadChannels(bool value);
 	void setLowPriority(bool value);
 	void setInterFont(bool value);
+	void setFoldersTopDone(bool value);
 
 private:
 	Settings() = default;
@@ -103,6 +105,7 @@ private:
 	bool _hideReadChannels = false;
 	bool _lowPriority = true;
 	bool _interFont = true;
+	bool _foldersTopDone = false;
 
 };
 

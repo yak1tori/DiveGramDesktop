@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "dialogs/dialogs_indexed_list.h"
 #include "dialogs/dialogs_row.h"
 #include "dialogs/dialogs_community_requestable_list.h"
+#include "divegram/divegram_tabbar.h"
 #include "dialogs/dialogs_widget.h"
 #include "dialogs/dialogs_search_from_controllers.h"
 #include "dialogs/dialogs_search_tags.h"
@@ -5169,7 +5170,9 @@ void InnerWidget::refresh(bool toTop) {
 		} else if (_shownList->empty()) {
 			h = st::dialogsEmptyHeight;
 		} else {
-			h = dialogsOffset() + _shownList->height();
+			h = dialogsOffset()
+				+ _shownList->height()
+				+ DiveGram::TabBarHeight();
 		}
 	} else if (_state == WidgetState::Filtered) {
 		if (_searchEmpty && !_searchEmpty->isHidden()) {

@@ -65,6 +65,7 @@ void Settings::load() {
 		_hideReadChannels);
 	_lowPriority = object.value(u"low_priority"_q).toBool(_lowPriority);
 	_interFont = object.value(u"inter_font"_q).toBool(_interFont);
+	_foldersTopDone = object.value(u"folders_top_done"_q).toBool(_foldersTopDone);
 }
 
 
@@ -85,12 +86,20 @@ void Settings::save() const {
 	object.insert(u"hide_read_channels"_q, _hideReadChannels);
 	object.insert(u"low_priority"_q, _lowPriority);
 	object.insert(u"inter_font"_q, _interFont);
+	object.insert(u"folders_top_done"_q, _foldersTopDone);
 
 	auto file = QFile(Path());
 	if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
 		return;
 	}
 	file.write(QJsonDocument(object).toJson(QJsonDocument::Compact));
+}
+
+void Settings::setFoldersTopDone(bool value) {
+	if (_foldersTopDone != value) {
+		_foldersTopDone = value;
+		save();
+	}
 }
 
 void Settings::setHideOnline(bool value) {
