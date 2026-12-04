@@ -58,7 +58,7 @@ rpl::producer<TextWithEntities> Text2() {
 rpl::producer<TextWithEntities> Text3() {
 	return tr::lng_about_text3(
 		lt_faq_link,
-		tr::lng_about_text3_faq(tr::url(u"https://t.me/divefaq"_q)),
+		tr::lng_about_text3_faq(tr::url(u"https://t.me/DiveGramFAQ"_q)),
 		tr::marked);
 }
 
