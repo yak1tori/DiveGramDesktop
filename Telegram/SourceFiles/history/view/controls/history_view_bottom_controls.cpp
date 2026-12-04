@@ -53,6 +53,16 @@ BottomControls::BottomControls(
 	setupOpenChatButton();
 	setupAboutHiddenAuthor();
 	setupPeerUpdates();
+	paintRequest() | rpl::on_next([=] {
+		if (!isButtonActive()) {
+			return;
+		}
+		auto p = QPainter(this);
+		DiveGram::PaintGlass(
+			p,
+			QRectF(rect()).adjusted(8, 3, -8, -3),
+			16.);
+	}, lifetime());
 }
 
 BottomControls::~BottomControls() = default;
@@ -230,23 +240,23 @@ void BottomControls::setupButtons() {
 		_unblock = std::make_unique<Ui::FlatButton>(
 			this,
 			tr::lng_unblock_button(tr::now, tr::upper),
-			st::historyUnblock);
+			st::historyUnblockGlass);
 		_botStart = std::make_unique<Ui::FlatButton>(
 			this,
 			tr::lng_bot_start(tr::now, tr::upper),
-			st::historyComposeButton);
+			st::historyComposeButtonGlass);
 		_joinChannel = std::make_unique<Ui::FlatButton>(
 			this,
 			tr::lng_profile_join_channel(tr::now, tr::upper),
-			st::historyComposeButton);
+			st::historyComposeButtonGlass);
 		_muteUnmute = std::make_unique<Ui::FlatButton>(
 			this,
 			tr::lng_channel_mute(tr::now, tr::upper),
-			st::historyComposeButton);
+			st::historyComposeButtonGlass);
 		_reportMessages = std::make_unique<Ui::FlatButton>(
 			this,
 			QString(),
-			st::historyComposeButton);
+			st::historyComposeButtonGlass);
 		_unblock->hide();
 		_botStart->hide();
 		_joinChannel->hide();
@@ -280,7 +290,7 @@ void BottomControls::setupButtons() {
 		_joinGroup = std::make_unique<Ui::FlatButton>(
 			this,
 			QString(),
-			st::historyComposeButton);
+			st::historyComposeButtonGlass);
 		_joinGroup->hide();
 		_joinGroup->setClickedCallback([=] {
 			_actionRequests.fire(BottomControlsAction::JoinGroup);
@@ -374,7 +384,7 @@ void BottomControls::setupOpenChatButton() {
 			: _sublist->sublistPeer()->isUser()
 			? tr::lng_saved_open_chat(tr::now)
 			: tr::lng_saved_open_group(tr::now)),
-		st::historyComposeButton);
+		st::historyComposeButtonGlass);
 
 	_openChatButton->setClickedCallback([=] {
 		_controller->showPeerHistory(
