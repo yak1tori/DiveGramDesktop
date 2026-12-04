@@ -59,6 +59,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/effects/spoiler_mess.h"
 #include "ui/image/image.h"
 #include "ui/painter.h"
+#include "divegram/divegram_glass.h"
+
+#include <QtCore/QRectF>
 #include "ui/rect.h"
 #include "ui/power_saving.h"
 #include "ui/controls/compose_ai_button_factory.h"
@@ -311,20 +314,20 @@ HistoryWidget::HistoryWidget(
 , _unblock(
 	this,
 	tr::lng_unblock_button(tr::now, tr::upper),
-	st::historyUnblock)
+	st::historyUnblockGlass)
 , _botStart(
 	this,
 	tr::lng_bot_start(tr::now, tr::upper),
-	st::historyComposeButton)
+	st::historyComposeButtonGlass)
 , _joinChannel(
 	this,
 	tr::lng_profile_join_channel(tr::now, tr::upper),
-	st::historyComposeButton)
+	st::historyComposeButtonGlass)
 , _muteUnmute(
 	this,
 	tr::lng_channel_mute(tr::now, tr::upper),
-	st::historyComposeButton)
-, _reportMessages(this, QString(), st::historyComposeButton)
+	st::historyComposeButtonGlass)
+, _reportMessages(this, QString(), st::historyComposeButtonGlass)
 , _attachToggle(this, st::historyAttach)
 , _tabbedSelectorToggle(this, st::historyAttachEmoji)
 , _botKeyboardShow(this, st::historyBotKeyboardShow)
@@ -11847,6 +11850,17 @@ void HistoryWidget::paintEvent(QPaintEvent *e) {
 			tr.top() + st::msgServicePadding.top(),
 			width(),
 			tr::lng_willbe_history(tr::now));
+	}
+
+	if (_botStart->isVisible()
+		|| _unblock->isVisible()
+		|| _joinChannel->isVisible()
+		|| _muteUnmute->isVisible()
+		|| _reportMessages->isVisible()) {
+		DiveGram::PaintGlass(
+			p,
+			QRectF(_botStart->geometry()).adjusted(8, 3, -8, -3),
+			16.);
 	}
 }
 
