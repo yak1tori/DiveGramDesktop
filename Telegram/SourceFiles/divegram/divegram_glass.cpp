@@ -104,7 +104,9 @@ QImage BlurImage(const QImage &source, int radius) {
 void PaintGlass(QPainter &p, const QRectF &rect, double radius) {
 	auto hq = PainterHighQualityEnabler(p);
 	p.setPen(Qt::NoPen);
-	p.setBrush(IsDark() ? QColor(255, 255, 255, 24) : QColor(255, 255, 255, 120));
+	p.setBrush(IsDark()
+		? QColor(255, 255, 255, 14)
+		: QColor(255, 255, 255, 42));
 	p.drawRoundedRect(rect, radius, radius);
 }
 
@@ -123,17 +125,11 @@ void PaintBlurGlass(
 	if (!blurred.isNull()) {
 		p.drawImage(rect, blurred);
 	}
-	// a light veil on top, so the glass reads on any content
 	p.fillRect(
 		rect,
-		dark ? QColor(255, 255, 255, 22) : QColor(255, 255, 255, 105));
-	// a bit of light on the upper part
+		dark ? QColor(12, 14, 20, 42) : QColor(255, 255, 255, 58));
 	auto light = QLinearGradient(rect.topLeft(), rect.bottomLeft());
-	// dark glass on dark themes, light glass on light ones
-	p.fillRect(
-		rect,
-		dark ? QColor(8, 8, 14, 105) : QColor(255, 255, 255, 105));
-	light.setColorAt(0., QColor(255, 255, 255, dark ? 14 : 70));
+	light.setColorAt(0., QColor(255, 255, 255, dark ? 9 : 34));
 	light.setColorAt(0.6, QColor(255, 255, 255, 0));
 	p.fillRect(rect, light);
 	p.restore();
