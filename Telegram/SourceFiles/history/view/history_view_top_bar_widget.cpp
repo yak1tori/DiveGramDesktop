@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/text.h"
 #include "ui/text/text_options.h"
 #include "ui/painter.h"
+#include "divegram/divegram_glass.h"
 #include "ui/unread_badge.h"
 #include "ui/unread_counter_format.h"
 #include "ui/controls/button_context_menu.h"
@@ -72,6 +73,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_chat.h"
 #include "styles/style_info.h"
 
+#include <QtCore/QRectF>
 #include <QtGui/QWindow>
 
 namespace HistoryView {
@@ -536,10 +538,27 @@ void TopBarWidget::paintEvent(QPaintEvent *e) {
 		: -st::topBarHeight;
 	const auto slidingTop = std::max(selectedButtonsTop, searchFieldTop);
 
-	p.fillRect(QRect(0, 0, width(), st::topBarHeight), st::topBarBg);
 	if (slidingTop < 0) {
+		const auto pillTop = 5;
+		const auto pillHeight = st::topBarHeight - 10;
+		const auto middleWidth = width() - _leftTaken - _rightTaken - 8;
+		if (middleWidth > 0) {
+			DiveGram::PaintGlass(
+				p,
+				QRectF(_leftTaken + 4, pillTop, middleWidth, pillHeight),
+				pillHeight / 2.);
+		}
+		const auto rightWidth = _rightTaken - 8;
+		if (rightWidth > 0) {
+			DiveGram::PaintGlass(
+				p,
+				QRectF(width() - _rightTaken + 4, pillTop, rightWidth, pillHeight),
+				pillHeight / 2.);
+		}
 		p.translate(0, slidingTop + st::topBarHeight);
 		paintTopBar(p);
+	} else {
+		p.fillRect(QRect(0, 0, width(), st::topBarHeight), st::topBarBg);
 	}
 }
 
