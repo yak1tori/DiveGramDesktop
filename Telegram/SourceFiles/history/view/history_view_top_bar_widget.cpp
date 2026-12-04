@@ -541,13 +541,6 @@ void TopBarWidget::paintEvent(QPaintEvent *e) {
 	if (slidingTop < 0) {
 		const auto pillTop = 5;
 		const auto pillHeight = st::topBarHeight - 10;
-		const auto middleWidth = width() - _leftTaken - _rightTaken - 8;
-		if (middleWidth > 0) {
-			DiveGram::PaintGlass(
-				p,
-				QRectF(_leftTaken + 4, pillTop, middleWidth, pillHeight),
-				pillHeight / 2.);
-		}
 		const auto rightWidth = _rightTaken - 8;
 		if (rightWidth > 0) {
 			DiveGram::PaintGlass(
@@ -556,6 +549,13 @@ void TopBarWidget::paintEvent(QPaintEvent *e) {
 				pillHeight / 2.);
 		}
 		p.translate(0, slidingTop + st::topBarHeight);
+		const auto middleWidth = width() - _leftTaken - _rightTaken - 8;
+		if (middleWidth > 0) {
+			DiveGram::PaintGlass(
+				p,
+				QRectF(_leftTaken + 4, pillTop, middleWidth, pillHeight),
+				pillHeight / 2.);
+		}
 		paintTopBar(p);
 	} else {
 		p.fillRect(QRect(0, 0, width(), st::topBarHeight), st::topBarBg);
