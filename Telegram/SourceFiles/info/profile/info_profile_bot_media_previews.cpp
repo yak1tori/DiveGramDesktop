@@ -30,7 +30,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/boxes/choose_language_box.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/controls/sub_tabs.h"
-#include "ui/layers/generic_box.h"
 #include "ui/widgets/menu/menu_add_action_callback.h"
 #include "ui/widgets/menu/menu_add_action_callback_factory.h"
 #include "ui/widgets/buttons.h"
@@ -637,7 +636,7 @@ void PreviewPage::open(int index) {
 			&& _language == language
 			&& ranges::contains(items(), item);
 	};
-	auto gallery = StandaloneGallery{ .media = items() };
+	auto gallery = BotPreviewGallery{ .bot = _bot, .media = items() };
 	if (_editable) {
 		const auto edit = [=](Medium item) {
 			if (valid(item)) {
