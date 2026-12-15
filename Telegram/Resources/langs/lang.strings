@@ -1240,7 +1240,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_cloud_password_waiting_code" = "Confirmation code sent to {email}...";
 "lng_cloud_password_confirm" = "Confirm recovery email";
 "lng_cloud_password_change" = "Change cloud password";
-"lng_cloud_password_create" = "Telegram password";
+"lng_cloud_password_create" = "DiveGram password";
 "lng_cloud_password_remove" = "Remove cloud password";
 "lng_cloud_password_reset_ready" = "Reset password";
 "lng_cloud_password_enter_old" = "Enter current password";
@@ -7883,7 +7883,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 "lng_screen_reader_bar_text" = "DiveGram is working in Screen Reader mode.";
 "lng_screen_reader_bar_disable" = "Disable";
-"lng_screen_reader_confirm_text" = "Telegram detected accessibility software is being used in your system and it is working in Screen Reader friendly mode.\n\nThis may result in unexpected changes to the way Telegram user interface works.\n\nIf you do not use Screen Reader software with Telegram, please disable this mode.";
+"lng_screen_reader_confirm_text" = "DiveGram detected accessibility software is being used in your system and it is working in Screen Reader friendly mode.\n\nThis may result in unexpected changes to the way DiveGram user interface works.\n\nIf you do not use Screen Reader software with DiveGram, please disable this mode.";
 "lng_screen_reader_confirm_disable" = "Disable";
 "lng_screen_reader_settings_title" = "Screen reader";
 "lng_screen_reader_settings_disable" = "Disable screen reader mode";

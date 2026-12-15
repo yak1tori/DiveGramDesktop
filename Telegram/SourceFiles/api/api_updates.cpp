@@ -1103,8 +1103,15 @@ void Updates::updateOnline(crl::time lastNonIdleTime, bool gotOtherOffline) {
 		}
 	}
 	auto ms = crl::now();
+	// In ghost mode resend the offline status more often, so that the
+	// server never keeps us online after an action that touches it.
+	const auto ghost = DiveGram::Settings::Get().hideOnline();
+	const auto onlinePeriod = crl::time(config.onlineUpdatePeriod);
+	const auto period = ghost
+		? std::min(onlinePeriod, crl::time(20000))
+		: onlinePeriod;
 	if (isOnline != _lastWasOnline
-		|| (isOnline && _lastSetOnline + config.onlineUpdatePeriod <= ms)
+		|| (isOnline && _lastSetOnline + period <= ms)
 		|| (isOnline && gotOtherOffline)) {
 		api().request(base::take(_onlineRequest)).cancel();
 
@@ -1140,7 +1147,7 @@ void Updates::updateOnline(crl::time lastNonIdleTime, bool gotOtherOffline) {
 	} else if (isOnline) {
 		updateIn = std::min(
 			updateIn,
-			int(_lastSetOnline + config.onlineUpdatePeriod - ms));
+			int(_lastSetOnline + period - ms));
 		Assert(updateIn >= 0);
 	}
 	_onlineTimer.callOnce(updateIn);

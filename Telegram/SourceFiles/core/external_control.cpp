@@ -601,7 +601,7 @@ QByteArray HandleExternalControl(const QString &command) {
 		}
 		RequestEnableAutomation();
 		return Error(u"local automation is disabled — confirm in the "
-			u"Telegram window to enable"_q);
+			u"DiveGram window to enable"_q);
 	} else if (command == u"automation-off"_q) { // TEMP test helper.
 		Core::App().settings().writePref<bool>(kAutomationKey, false);
 		auto object = QJsonObject();

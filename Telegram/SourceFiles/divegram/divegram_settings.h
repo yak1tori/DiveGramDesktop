@@ -25,6 +25,24 @@ public:
 	[[nodiscard]] bool hideTyping() const {
 		return _hideTyping;
 	}
+	[[nodiscard]] bool hideUploadProgress() const {
+		return _hideUploadProgress;
+	}
+	[[nodiscard]] bool hideReadStories() const {
+		return _hideReadStories;
+	}
+	[[nodiscard]] bool ghostMode() const {
+		return _hideOnline
+			&& _hideRead
+			&& _hideReadGroups
+			&& _hideReadChannels
+			&& _hideTyping
+			&& _hideUploadProgress
+			&& _hideReadStories;
+	}
+	[[nodiscard]] bool markReadAfterAction() const {
+		return _markReadAfterAction;
+	}
 	[[nodiscard]] bool keepDeleted() const {
 		return _keepDeleted;
 	}
@@ -48,7 +66,7 @@ public:
 		return _typingInGroups;
 	}
 	[[nodiscard]] bool emojiBridge() const {
-		return _emojiBridge;
+		return true;
 	}
 	[[nodiscard]] bool hideReadGroups() const {
 		return _hideReadGroups;
@@ -62,12 +80,15 @@ public:
 	[[nodiscard]] bool interFont() const {
 		return _interFont;
 	}
-	// Whether read marks must not be sent for this chat.
 	[[nodiscard]] bool hideReadFor(not_null<PeerData*> peer) const;
 
 	void setHideOnline(bool value);
 	void setHideRead(bool value);
 	void setHideTyping(bool value);
+	void setHideUploadProgress(bool value);
+	void setHideReadStories(bool value);
+	void setGhostMode(bool value);
+	void setMarkReadAfterAction(bool value);
 	void setKeepDeleted(bool value);
 	void setDeletedOpacity(int percent);
 	void setDeletedIcon(int index);
@@ -75,7 +96,6 @@ public:
 	void setHideAds(bool value);
 	void setLocalPremium(bool value);
 	void setTypingInGroups(bool value);
-	void setEmojiBridge(bool value);
 	void setHideReadGroups(bool value);
 	void setHideReadChannels(bool value);
 	void setLowPriority(bool value);
@@ -91,6 +111,9 @@ private:
 	bool _hideOnline = false;
 	bool _hideRead = false;
 	bool _hideTyping = false;
+	bool _hideUploadProgress = false;
+	bool _hideReadStories = false;
+	bool _markReadAfterAction = false;
 	bool _keepDeleted = false;
 	int _deletedOpacity = 55;
 	int _deletedIcon = 1;
@@ -98,7 +121,6 @@ private:
 	bool _hideAds = false;
 	bool _localPremium = false;
 	bool _typingInGroups = true;
-	bool _emojiBridge = true;
 	bool _hideReadGroups = false;
 	bool _hideReadChannels = false;
 	bool _lowPriority = true;

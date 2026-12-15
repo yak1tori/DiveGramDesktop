@@ -2062,6 +2062,8 @@ PRIVATE
     settings/sections/settings_divegram.h
     divegram/divegram_settings.cpp
     divegram/divegram_settings.h
+    divegram/divegram_ghost.cpp
+    divegram/divegram_ghost.h
     divegram/divegram_deleted.cpp
     divegram/divegram_deleted.h
     divegram/divegram_edits.cpp

@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "data/data_story_edit_sources.h"
 #include "data/data_story_drafts.h"
+#include "divegram/divegram_settings.h"
 #include "base/const_string.h"
 #include "base/unixtime.h"
 #include "storage/storage_account.h"
@@ -1469,6 +1470,10 @@ void Stories::checkQuitPreventFinished() {
 
 void Stories::sendMarkAsReadRequests() {
 	_markReadTimer.cancel();
+	if (DiveGram::Settings::Get().hideReadStories()) {
+		_markReadPending.clear();
+		return;
+	}
 	for (auto i = begin(_markReadPending); i != end(_markReadPending);) {
 		const auto peerId = *i;
 		if (_markReadRequests.contains(peerId)) {
@@ -1485,6 +1490,9 @@ void Stories::sendMarkAsReadRequests() {
 
 void Stories::sendIncrementViewsRequests() {
 	if (_incrementViewsPending.empty()) {
+		return;
+	} else if (DiveGram::Settings::Get().hideReadStories()) {
+		_incrementViewsPending.clear();
 		return;
 	}
 	struct Prepared {

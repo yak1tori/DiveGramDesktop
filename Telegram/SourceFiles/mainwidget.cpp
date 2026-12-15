@@ -32,6 +32,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/shadow.h"
 #include "ui/widgets/dropdown_menu.h"
 #include "ui/focus_persister.h"
+#include "ui/effects/blur_image.h"
 #include "ui/resize_area.h"
 #include "ui/text/text_utilities.h"
 #include "ui/toast/toast.h"
@@ -2152,6 +2153,11 @@ void MainWidget::showNewSection(
 			: Window::SlideDirection::FromRight;
 		if (isOneColumn()) {
 			_controller->removeLayerBlackout();
+		}
+		if (!back && !fromBottom && !newThirdSection) {
+			animationParams.oldContentCache = Ui::BlurPixmap(
+				animationParams.oldContentCache,
+				style::ConvertScale(16));
 		}
 		settingSection->showAnimated(direction, animationParams);
 	} else {

@@ -39,6 +39,10 @@ constexpr auto kIconGap = 6;
 
 } // namespace
 
+const style::icon *DeletedIcon(int index) {
+	return IconFor(index);
+}
+
 void MarkDeleted(not_null<HistoryItem*> item) {
 	Storage().emplace(item->fullId());
 	item->history()->owner().requestItemRepaint(item);

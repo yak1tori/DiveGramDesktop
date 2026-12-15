@@ -14,11 +14,15 @@ a fork of Telegram Desktop (GPLv3).
 #include "ui/rp_widget.h"
 #include "ui/vertical_list.h"
 #include "ui/widgets/buttons.h"
+#include "ui/widgets/checkbox.h"
 #include "ui/widgets/labels.h"
 #include "ui/wrap/vertical_layout.h"
 #include "window/main_window.h"
 #include "window/window_session_controller.h"
 #include "ui/widgets/continuous_sliders.h"
+#include "divegram/divegram_deleted.h"
+
+#include <QtGui/QMouseEvent>
 
 #include "styles/style_layers.h"
 #include "styles/style_menu_icons.h"
@@ -87,6 +91,178 @@ void AddToggle(
 	}, button->lifetime());
 }
 
+class DeletedPreview final : public Ui::RpWidget {
+public:
+	explicit DeletedPreview(QWidget *parent)
+	: Ui::RpWidget(parent) {
+		paintRequest(
+		) | rpl::on_next([=] {
+			paintPreview();
+		}, lifetime());
+	}
+
+	void refresh() {
+		update();
+	}
+
+protected:
+	int resizeGetHeight(int newWidth) override {
+		return style::ConvertScale(92);
+	}
+
+private:
+	void paintPreview() {
+		auto p = QPainter(this);
+		auto hq = PainterHighQualityEnabler(p);
+		const auto &settings = DiveGram::Settings::Get();
+		const auto area = rect();
+		const auto radius = style::ConvertScale(12);
+		const auto pad = style::ConvertScale(10);
+		const auto chip = style::ConvertScale(28);
+		const auto textPad = style::ConvertScale(12);
+
+		p.setPen(Qt::NoPen);
+		p.setBrush(st::windowBgOver);
+		p.drawRoundedRect(area, radius, radius);
+
+		p.setFont(st::normalFont);
+		const auto drawBubble = [&](
+				const QString &text,
+				bool outgoing,
+				float64 opacity) {
+			const auto width = st::normalFont->width(text) + textPad * 2;
+			const auto bubble = QRect(
+				outgoing ? (area.right() - pad - width) : (area.left() + pad),
+				outgoing ? (area.top() + pad + chip + pad) : (area.top() + pad),
+				width,
+				chip);
+			p.setOpacity(opacity);
+			p.setPen(Qt::NoPen);
+			p.setBrush(st::windowBg);
+			p.drawRoundedRect(bubble, chip / 2, chip / 2);
+			p.setPen(st::windowFg);
+			p.drawText(bubble, Qt::AlignCenter, text);
+			p.setOpacity(1.);
+			return bubble;
+		};
+
+		drawBubble(u"Привет! Как дела?"_q, false, 1.);
+		const auto kept = settings.keepDeleted();
+		const auto bubble = drawBubble(
+			u"Это удалённое сообщение"_q,
+			true,
+			kept ? (settings.deletedOpacity() / 100.) : 1.);
+		if (const auto icon = kept
+			? DiveGram::DeletedIcon(settings.deletedIcon())
+			: nullptr) {
+			const auto gap = style::ConvertScale(6);
+			icon->paint(
+				p,
+				bubble.left() - icon->width() - gap,
+				bubble.top() + (bubble.height() - icon->height()) / 2,
+				width());
+		}
+	}
+
+};
+
+class DeletedIconPicker final : public Ui::RpWidget {
+public:
+	explicit DeletedIconPicker(QWidget *parent)
+	: Ui::RpWidget(parent) {
+		paintRequest(
+		) | rpl::on_next([=] {
+			paintIcons();
+		}, lifetime());
+		events(
+		) | rpl::on_next([=](not_null<QEvent*> event) {
+			if (event->type() != QEvent::MouseButtonPress) {
+				return;
+			}
+			const auto mouse = static_cast<QMouseEvent*>(event.get());
+			if (mouse->button() == Qt::LeftButton) {
+				select(indexAt(mouse->pos()));
+			}
+		}, lifetime());
+	}
+
+	void setChanged(Fn<void(int)> callback) {
+		_changed = std::move(callback);
+	}
+
+protected:
+	int resizeGetHeight(int newWidth) override {
+		return style::ConvertScale(58);
+	}
+
+private:
+	static constexpr auto kCount = 5;
+
+	[[nodiscard]] int indexAt(QPoint position) const {
+		const auto cell = width() / kCount;
+		if (!cell) {
+			return -1;
+		}
+		const auto index = position.x() / cell;
+		return (index >= 0 && index < kCount) ? index : -1;
+	}
+
+	void select(int index) {
+		if (index < 0
+			|| index == DiveGram::Settings::Get().deletedIcon()) {
+			return;
+		}
+		DiveGram::Settings::Get().setDeletedIcon(index);
+		update();
+		if (_changed) {
+			_changed(index);
+		}
+	}
+
+	void paintIcons() {
+		auto p = QPainter(this);
+		auto hq = PainterHighQualityEnabler(p);
+		const auto current = DiveGram::Settings::Get().deletedIcon();
+		const auto cell = width() / kCount;
+		const auto pad = style::ConvertScale(6);
+		const auto selection = style::ConvertScale(10);
+		for (auto i = 0; i != kCount; ++i) {
+			const auto inside = QRect(
+				i * cell + pad,
+				pad,
+				cell - pad * 2,
+				height() - pad * 2);
+			if (i == current) {
+				p.setPen(Qt::NoPen);
+				p.setBrush(st::windowBgOver);
+				p.drawRoundedRect(inside, selection, selection);
+			}
+			if (const auto icon = DiveGram::DeletedIcon(i)) {
+				icon->paint(
+					p,
+					inside.x() + (inside.width() - icon->width()) / 2,
+					inside.y() + (inside.height() - icon->height()) / 2,
+					width());
+			} else {
+				const auto size = style::ConvertScale(18);
+				auto circle = QRectF(0, 0, size, size);
+				circle.moveCenter(inside.center());
+				p.setBrush(Qt::NoBrush);
+				p.setPen(QPen(
+					st::windowSubTextFg->c,
+					style::ConvertScale(1)));
+				p.drawEllipse(circle);
+				p.drawLine(
+					circle.center() + QPointF(-size / 4., -size / 4.),
+					circle.center() + QPointF(size / 4., size / 4.));
+			}
+		}
+	}
+
+	Fn<void(int)> _changed;
+
+};
+
 class DiveGramPrivacy : public Section<DiveGramPrivacy> {
 public:
 	DiveGramPrivacy(
@@ -115,33 +291,67 @@ void DiveGramPrivacy::setupContent() {
 	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
 	auto &settings = DiveGram::Settings::Get();
 
+	const auto addCheck = [&](
+			const QString &text,
+			bool checked,
+			Fn<void(bool)> apply) {
+		const auto box = content->add(
+			object_ptr<Ui::Checkbox>(
+				content,
+				text,
+				checked,
+				st::settingsCheckbox),
+			st::settingsCheckboxPadding);
+		box->checkedChanges(
+		) | rpl::on_next(std::move(apply), box->lifetime());
+	};
+
 	Ui::AddSkip(content);
-	Ui::AddSubsectionTitle(content, rpl::single(u"Приватность"_q));
-	AddToggle(
-		content,
-		u"Не показывать статус «в сети»"_q,
+	Ui::AddSubsectionTitle(content, rpl::single(u"Что скрывать"_q));
+	addCheck(
+		u"Статус «в сети»"_q,
 		settings.hideOnline(),
 		[](bool value) { DiveGram::Settings::Get().setHideOnline(value); });
-	AddToggle(
-		content,
-		u"Не отмечать прочитанным: личные чаты"_q,
+	addCheck(
+		u"Прочтение в личных чатах"_q,
 		settings.hideRead(),
 		[](bool value) { DiveGram::Settings::Get().setHideRead(value); });
-	AddToggle(
-		content,
-		u"Не отмечать прочитанным: группы"_q,
+	addCheck(
+		u"Прочтение в группах"_q,
 		settings.hideReadGroups(),
 		[](bool value) { DiveGram::Settings::Get().setHideReadGroups(value); });
-	AddToggle(
-		content,
-		u"Не отмечать прочитанным: каналы"_q,
+	addCheck(
+		u"Прочтение в каналах"_q,
 		settings.hideReadChannels(),
-		[](bool value) { DiveGram::Settings::Get().setHideReadChannels(value); });
-	AddToggle(
-		content,
-		u"Не показывать «печатает…»"_q,
+		[](bool value) {
+			DiveGram::Settings::Get().setHideReadChannels(value);
+		});
+	addCheck(
+		u"«Печатает…»"_q,
 		settings.hideTyping(),
 		[](bool value) { DiveGram::Settings::Get().setHideTyping(value); });
+	addCheck(
+		u"Прогресс загрузки"_q,
+		settings.hideUploadProgress(),
+		[](bool value) {
+			DiveGram::Settings::Get().setHideUploadProgress(value);
+		});
+	addCheck(
+		u"Просмотр историй"_q,
+		settings.hideReadStories(),
+		[](bool value) {
+			DiveGram::Settings::Get().setHideReadStories(value);
+		});
+
+	Ui::AddSkip(content);
+	Ui::AddSubsectionTitle(content, rpl::single(u"Действия"_q));
+	addCheck(
+		u"Отмечать прочитанным только то сообщение, с которым работал"_q,
+		settings.markReadAfterAction(),
+		[](bool value) {
+			DiveGram::Settings::Get().setMarkReadAfterAction(value);
+		});
+
 	Ui::AddSkip(content);
 	Ui::AddDividerText(
 		content,
@@ -184,20 +394,29 @@ void DiveGramMessages::setupContent() {
 	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
 	auto &settings = DiveGram::Settings::Get();
 
-	const auto icons = std::vector<QString>{
-		u"Нет"_q,
-		u"Корзина"_q,
-		u"Запрет"_q,
-		u"Крестик"_q,
-		u"Таймер"_q,
+	const auto iconNames = std::vector<QString>{
+		u"Без иконки"_q,
+		u"Помечено как удалённое"_q,
+		u"Скрыто от собеседника"_q,
+		u"Отменено"_q,
+		u"Исчезающее сообщение"_q,
 	};
-
-	const auto iconLabel
-		= content->lifetime().make_state<rpl::variable<QString>>(
-			icons[settings.deletedIcon()]);
 
 	Ui::AddSkip(content);
 	Ui::AddSubsectionTitle(content, rpl::single(u"Удалённые сообщения"_q));
+
+	const auto preview = content->add(
+		object_ptr<DeletedPreview>(content),
+		style::margins(0, 0, 0, st::settingsCheckboxesSkip));
+
+	AddToggle(
+		content,
+		u"Сохранять удалённые сообщения"_q,
+		settings.keepDeleted(),
+		[=](bool value) {
+			DiveGram::Settings::Get().setKeepDeleted(value);
+			preview->refresh();
+		});
 	AddToggle(
 		content,
 		u"Сохранять историю изменений сообщений"_q,
@@ -222,26 +441,33 @@ void DiveGramMessages::setupContent() {
 		st::localStorageLimitMargin);
 	slider->resize(st::localStorageLimitSlider.seekSize);
 	slider->setPseudoDiscrete(
-		19,
-		[](int index) { return 10 + index * 5; },
+		91,
+		[](int index) { return 10 + index; },
 		settings.deletedOpacity(),
 		[=](int value) {
 			DiveGram::Settings::Get().setDeletedOpacity(value);
 			opacityLabel->force_assign(opacityText(value));
+			preview->refresh();
 		});
 
-	const auto iconButton = AddButtonWithLabel(
+	Ui::AddSkip(content);
+	Ui::AddSubsectionTitle(
 		content,
-		rpl::single(u"Иконка удалённых"_q),
-		iconLabel->value(),
-		st::settingsButtonNoIcon,
-		{});
-	iconButton->addClickHandler([=] {
-		const auto count = int(icons.size());
-		const auto next
-			= (DiveGram::Settings::Get().deletedIcon() + 1) % count;
-		DiveGram::Settings::Get().setDeletedIcon(next);
-		iconLabel->force_assign(icons[next]);
+		rpl::single(u"Иконка удалённого сообщения"_q));
+	const auto iconName
+		= content->lifetime().make_state<rpl::variable<QString>>(
+			iconNames[settings.deletedIcon()]);
+	const auto picker = content->add(
+		object_ptr<DeletedIconPicker>(content));
+	content->add(
+		object_ptr<Ui::FlatLabel>(
+			content,
+			iconName->value(),
+			st::boxDividerLabel),
+		style::margins(0, 0, 0, st::settingsCheckboxesSkip));
+	picker->setChanged([=](int index) {
+		iconName->force_assign(iconNames[index]);
+		preview->refresh();
 	});
 
 	Ui::AddSkip(content);
@@ -303,11 +529,6 @@ void DiveGramExtras::setupContent() {
 		[](bool value) { DiveGram::Settings::Get().setTypingInGroups(value); });
 	AddToggle(
 		content,
-		u"Платные эмодзи без Premium"_q,
-		settings.emojiBridge(),
-		[](bool value) { DiveGram::Settings::Get().setEmojiBridge(value); });
-	AddToggle(
-		content,
 		u"Экономия ресурсов для игр"_q,
 		settings.lowPriority(),
 		[](bool value) {
@@ -361,7 +582,7 @@ void DiveGramLinks::setupContent() {
 	const auto window = controller();
 
 	Ui::AddSkip(content);
-	AddLinks(content, window, u"Telegram"_q, {
+	AddLinks(content, window, u"DiveGram"_q, {
 		{
 			u"DiveGram"_q,
 			u"@DiveGram"_q,
@@ -476,7 +697,7 @@ void DiveGram::setupContent() {
 	content->add(
 		object_ptr<Ui::FlatLabel>(
 			content,
-			rpl::single(u"Клиент Telegram"_q),
+			rpl::single(u"Клиент DiveGram"_q),
 			st::boxDividerLabel),
 		style::margins(0, 0, 0, 16),
 		style::al_top);

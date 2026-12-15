@@ -4372,6 +4372,19 @@ bool Message::getStateFromName(
 		const auto nameWidth = std::min(
 			nameText->maxWidth(),
 			nameAvailableWidth);
+		if (diveBadge && availableWidth > diveBadgeWidth) {
+			const auto badgeX = availableLeft
+				+ nameWidth
+				+ (statusWidth
+					? (statusWidth + st::msgServiceFont->spacew)
+					: 0)
+				+ st::msgServiceFont->spacew;
+			if (point.x() >= badgeX
+				&& point.x() < badgeX + st::msgNameFont->height) {
+				outResult->link = DiveGram::BadgeLink(from);
+				return true;
+			}
+		}
 		if (statusWidth
 			&& availableWidth > statusWidth
 			&& (from->isPremium() || fromNameStatusId(from))) {

@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_chat_participants.h"
 #include "api/api_cloud_password.h"
 #include "divegram/divegram_emoji.h"
+#include "divegram/divegram_settings.h"
 #include "api/api_communities.h"
 #include "api/api_hash.h"
 #include "api/api_invite_links.h"
@@ -1495,6 +1496,9 @@ void ApiWrap::markContentsRead(
 		if (!item->markContentsRead(true) || !item->isRegular()) {
 			continue;
 		}
+		if (DiveGram::Settings::Get().hideReadFor(item->history()->peer)) {
+			continue;
+		}
 		if (const auto channel = item->history()->peer->asChannel()) {
 			channelMarkedIds[channel].push_back(MTP_int(item->id));
 		} else {
@@ -1518,6 +1522,8 @@ void ApiWrap::markContentsRead(
 
 void ApiWrap::markContentsRead(not_null<HistoryItem*> item) {
 	if (!item->markContentsRead(true) || !item->isRegular()) {
+		return;
+	} else if (DiveGram::Settings::Get().hideReadFor(item->history()->peer)) {
 		return;
 	}
 	const auto ids = MTP_vector<MTPint>(1, MTP_int(item->id));

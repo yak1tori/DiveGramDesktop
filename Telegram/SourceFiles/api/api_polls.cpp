@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_changes.h"
 #include "data/data_histories.h"
 #include "data/data_poll.h"
+#include "divegram/divegram_ghost.h"
 #include "data/data_session.h"
 #include "data/data_statistics_chart.h"
 #include "history/history.h"
@@ -342,6 +343,9 @@ void Polls::sendVotes(
 			}
 		}
 		_session->updates().applyUpdates(result);
+		if (const auto item = _session->data().message(itemId)) {
+			DiveGram::MarkReadAfterAction(item);
+		}
 	}).fail([=](const MTP::Error &error) {
 		_pollVotesRequestIds.erase(itemId);
 		hideSending();

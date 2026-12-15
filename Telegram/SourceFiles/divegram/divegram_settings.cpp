@@ -44,6 +44,12 @@ void Settings::load() {
 	_hideOnline = object.value(u"hide_online"_q).toBool(_hideOnline);
 	_hideRead = object.value(u"hide_read"_q).toBool(_hideRead);
 	_hideTyping = object.value(u"hide_typing"_q).toBool(_hideTyping);
+	_hideUploadProgress = object.value(u"hide_upload_progress"_q).toBool(
+		_hideUploadProgress);
+	_hideReadStories = object.value(u"hide_read_stories"_q).toBool(
+		_hideReadStories);
+	_markReadAfterAction = object.value(u"mark_read_after_action"_q).toBool(
+		_markReadAfterAction);
 	_keepDeleted = object.value(u"keep_deleted"_q).toBool(_keepDeleted);
 	_deletedOpacity = std::clamp(
 		object.value(u"deleted_opacity"_q).toInt(55),
@@ -58,7 +64,6 @@ void Settings::load() {
 	_localPremium = object.value(u"local_premium"_q).toBool(_localPremium);
 	_typingInGroups = object.value(u"typing_in_groups"_q).toBool(
 		_typingInGroups);
-	_emojiBridge = object.value(u"emoji_bridge"_q).toBool(_emojiBridge);
 	_hideReadGroups = object.value(u"hide_read_groups"_q).toBool(
 		_hideReadGroups);
 	_hideReadChannels = object.value(u"hide_read_channels"_q).toBool(
@@ -73,6 +78,9 @@ void Settings::save() const {
 	object.insert(u"hide_online"_q, _hideOnline);
 	object.insert(u"hide_read"_q, _hideRead);
 	object.insert(u"hide_typing"_q, _hideTyping);
+	object.insert(u"hide_upload_progress"_q, _hideUploadProgress);
+	object.insert(u"hide_read_stories"_q, _hideReadStories);
+	object.insert(u"mark_read_after_action"_q, _markReadAfterAction);
 	object.insert(u"keep_deleted"_q, _keepDeleted);
 	object.insert(u"deleted_opacity"_q, _deletedOpacity);
 	object.insert(u"deleted_icon"_q, _deletedIcon);
@@ -80,7 +88,6 @@ void Settings::save() const {
 	object.insert(u"hide_ads"_q, _hideAds);
 	object.insert(u"local_premium"_q, _localPremium);
 	object.insert(u"typing_in_groups"_q, _typingInGroups);
-	object.insert(u"emoji_bridge"_q, _emojiBridge);
 	object.insert(u"hide_read_groups"_q, _hideReadGroups);
 	object.insert(u"hide_read_channels"_q, _hideReadChannels);
 	object.insert(u"low_priority"_q, _lowPriority);
@@ -110,6 +117,41 @@ void Settings::setHideRead(bool value) {
 void Settings::setHideTyping(bool value) {
 	if (_hideTyping != value) {
 		_hideTyping = value;
+		save();
+	}
+}
+
+void Settings::setHideUploadProgress(bool value) {
+	if (_hideUploadProgress != value) {
+		_hideUploadProgress = value;
+		save();
+	}
+}
+
+void Settings::setHideReadStories(bool value) {
+	if (_hideReadStories != value) {
+		_hideReadStories = value;
+		save();
+	}
+}
+
+void Settings::setGhostMode(bool value) {
+	if (ghostMode() == value) {
+		return;
+	}
+	_hideOnline = value;
+	_hideRead = value;
+	_hideReadGroups = value;
+	_hideReadChannels = value;
+	_hideTyping = value;
+	_hideUploadProgress = value;
+	_hideReadStories = value;
+	save();
+}
+
+void Settings::setMarkReadAfterAction(bool value) {
+	if (_markReadAfterAction != value) {
+		_markReadAfterAction = value;
 		save();
 	}
 }
@@ -161,13 +203,6 @@ void Settings::setLocalPremium(bool value) {
 void Settings::setTypingInGroups(bool value) {
 	if (_typingInGroups != value) {
 		_typingInGroups = value;
-		save();
-	}
-}
-
-void Settings::setEmojiBridge(bool value) {
-	if (_emojiBridge != value) {
-		_emojiBridge = value;
 		save();
 	}
 }

@@ -6,6 +6,7 @@ a fork of Telegram Desktop (GPLv3).
 
 #include "base/basic_types.h"
 #include "data/data_types.h"
+#include "ui/style/style_core_types.h"
 
 #include <QtCore/QVector>
 
@@ -20,6 +21,9 @@ class Element;
 } // namespace HistoryView
 
 namespace DiveGram {
+
+// null = no icon
+[[nodiscard]] const style::icon *DeletedIcon(int index);
 
 void MarkDeleted(not_null<HistoryItem*> item);
 

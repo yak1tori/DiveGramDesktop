@@ -110,8 +110,21 @@ bool SendProgressManager::updated(const Key &key, bool doing) {
 }
 
 void SendProgressManager::send(const Key &key, int progress) {
-	if (DiveGram::Settings::Get().hideTyping()
-		&& key.type != SendProgressType::Speaking) {
+	const auto &settings = DiveGram::Settings::Get();
+	if (settings.hideTyping()
+		&& key.type != SendProgressType::Speaking
+		&& key.type != SendProgressType::UploadVideo
+		&& key.type != SendProgressType::UploadVoice
+		&& key.type != SendProgressType::UploadRound
+		&& key.type != SendProgressType::UploadPhoto
+		&& key.type != SendProgressType::UploadFile) {
+		return;
+	} else if (settings.hideUploadProgress()
+		&& (key.type == SendProgressType::UploadVideo
+			|| key.type == SendProgressType::UploadVoice
+			|| key.type == SendProgressType::UploadRound
+			|| key.type == SendProgressType::UploadPhoto
+			|| key.type == SendProgressType::UploadFile)) {
 		return;
 	}
 	if (skipRequest(key)) {

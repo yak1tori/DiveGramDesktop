@@ -4,14 +4,17 @@ a fork of Telegram Desktop (GPLv3).
 */
 #pragma once
 
+#include "ui/click_handler.h"
+
 class PeerData;
-class QColor;
-class QPainter;
 
 namespace DiveGram {
 
 // Whether the peer is a user who has a DiveGram badge.
 [[nodiscard]] bool HasBadge(PeerData *peer);
+
+// Opens the badge description window on click.
+[[nodiscard]] ClickHandlerPtr BadgeLink(PeerData *peer);
 
 // Draws the badge in a square (x, y, size, size).
 // Single-color badges are tinted with the given color.
