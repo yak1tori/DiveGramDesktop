@@ -23,11 +23,16 @@ class Session;
 
 namespace Ui {
 
+namespace Emoji {
+class One;
+} // namespace Emoji
+
 class RpWidget;
 
 struct FilterTitleIcon {
 	DocumentData *document = nullptr;
 	int prefixLength = 0;
+	const Emoji::One *emoji = nullptr;
 };
 
 [[nodiscard]] FilterTitleIcon ResolveFilterTitleIcon(
@@ -37,6 +42,11 @@ struct FilterTitleIcon {
 	not_null<RpWidget*> widget,
 	rpl::lifetime &lifetime,
 	Fn<void()> refresh);
+// Removes a leading ordinary emoji (the folder icon) from the title,
+// leaves the title as is if nothing would remain.
+[[nodiscard]] TextWithEntities FilterTitleWithoutEmojiIcon(
+	TextWithEntities title);
+
 [[nodiscard]] TextWithEntities FilterTitleWithoutIcon(
 	TextWithEntities title,
 	FilterTitleIcon icon);

@@ -170,6 +170,7 @@ public:
 
 	void clearFilter();
 	void refresh(bool toTop = false);
+	void setBottomExtra(int extra);
 	void refreshEmpty();
 	void resizeEmpty();
 
@@ -819,6 +820,7 @@ private:
 	const std::unique_ptr<ListViews> _listViews;
 	float64 _narrowRatio = 0.;
 	bool _geometryInited = false;
+	int _bottomExtra = 0;
 
 	Data::SavedMessages *_savedSublists = nullptr;
 

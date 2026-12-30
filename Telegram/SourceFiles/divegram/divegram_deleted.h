@@ -25,14 +25,16 @@ namespace DiveGram {
 // null = no icon
 [[nodiscard]] const style::icon *DeletedIcon(int index);
 
-void MarkDeleted(not_null<HistoryItem*> item);
-
 [[nodiscard]] bool IsDeleted(not_null<const HistoryItem*> item);
 
 // Removes from the list the incoming messages that should be kept
 // in the chat (marks them as deleted and saves them to disk).
 // The rest are destroyed as usual.
 void KeepDeleted(std::vector<not_null<HistoryItem*>> &items);
+
+// The user removed these from this device for good.
+void ForgetDeleted(not_null<const HistoryItem*> item);
+void ForgetDeletedHistory(not_null<History*> history);
 
 // Draws a message; if it was deleted by the sender, draws it faded
 // and adds the chosen icon next to it.
@@ -42,9 +44,10 @@ void PaintMaybeDeleted(
 	Fn<void()> draw);
 
 // Adds saved deleted messages that belong between the messages of a slice
-// loaded from the server, so they come back after a restart.
+// loaded from the server, so they stay after a restart.
 [[nodiscard]] QVector<MTPMessage> RestoreDeleted(
 	not_null<History*> history,
-	const QVector<MTPMessage> &slice);
+	const QVector<MTPMessage> &slice,
+	bool older);
 
 } // namespace DiveGram

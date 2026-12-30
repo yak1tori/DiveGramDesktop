@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_document.h"
 #include "data/data_session.h"
 #include "main/main_session.h"
+#include "ui/emoji_config.h"
 #include "ui/filter_icons.h"
 #include "ui/rp_widget.h"
 
@@ -28,10 +29,35 @@ FilterTitleIcon ResolveFilterTitleIcon(
 		not_null<RpWidget*> widget,
 		rpl::lifetime &lifetime,
 		Fn<void()> refresh) {
+	const auto &text = title.text;
+	{
+		// Any ordinary emoji at the start of the title is the icon.
+		auto hasCustomPrefix = false;
+		for (const auto &e : text.entities) {
+			if (e.offset() == 0 && e.type() == EntityType::CustomEmoji) {
+				hasCustomPrefix = true;
+				break;
+			}
+		}
+		if (!hasCustomPrefix && !text.text.isEmpty()) {
+			const auto begin = text.text.constData();
+			const auto end = begin + text.text.size();
+			auto length = 0;
+			if (const auto emoji = Emoji::Find(begin, end, &length)) {
+				while (length < text.text.size()
+					&& text.text[length].isSpace()) {
+					++length;
+				}
+				return FilterTitleIcon{
+					.prefixLength = length,
+					.emoji = emoji,
+				};
+			}
+		}
+	}
 	if (LookupFilterIconByEmoji(filter.iconEmoji())) {
 		return {};
 	}
-	const auto &text = title.text;
 	const auto isCustomEmojiPrefix = [&](const EntityInText &e) {
 		return e.offset() == 0
 			&& e.type() == EntityType::CustomEmoji
@@ -84,10 +110,39 @@ FilterTitleIcon ResolveFilterTitleIcon(
 	return {};
 }
 
+TextWithEntities FilterTitleWithoutEmojiIcon(TextWithEntities title) {
+	for (const auto &e : title.entities) {
+		if (e.offset() == 0 && e.type() == EntityType::CustomEmoji) {
+			return title;
+		}
+	}
+	const auto begin = title.text.constData();
+	const auto end = begin + title.text.size();
+	auto length = 0;
+	if (title.text.isEmpty() || !Emoji::Find(begin, end, &length)) {
+		return title;
+	}
+	while (length < title.text.size() && title.text[length].isSpace()) {
+		++length;
+	}
+	if (length >= title.text.size()) {
+		return title;
+	}
+	auto result = TextWithEntities();
+	result.text = title.text.mid(length);
+	for (auto entity : title.entities) {
+		if (entity.offset() >= length) {
+			entity.shiftLeft(length);
+			result.entities.push_back(entity);
+		}
+	}
+	return result;
+}
+
 TextWithEntities FilterTitleWithoutIcon(
 		TextWithEntities title,
 		FilterTitleIcon icon) {
-	if (!icon.document) {
+	if (!icon.document && !icon.emoji) {
 		return title;
 	}
 	title.text.remove(0, icon.prefixLength);
@@ -105,6 +160,25 @@ FilterEmojiIconPaint MakeFilterEmojiIcon(
 		FilterTitleIcon icon,
 		bool isStatic,
 		Fn<bool()> paused) {
+	if (icon.emoji) {
+		const auto emoji = icon.emoji;
+		return [=](QPainter &p, QRect rect, QColor color) {
+			const auto ratio = style::DevicePixelRatio();
+			const auto native = Emoji::GetSizeLarge();
+			const auto logical = native / float64(ratio);
+			const auto size = std::min(rect.width(), rect.height());
+			const auto scale = size / logical;
+			p.save();
+			p.setRenderHint(QPainter::SmoothPixmapTransform);
+			p.translate(
+				rect.x() + (rect.width() - size) / 2.,
+				rect.y() + (rect.height() - size) / 2.);
+			p.scale(scale, scale);
+			Emoji::Draw(p, emoji, native, 0, 0);
+			p.restore();
+			return true;
+		};
+	}
 	if (!icon.document) {
 		return nullptr;
 	}

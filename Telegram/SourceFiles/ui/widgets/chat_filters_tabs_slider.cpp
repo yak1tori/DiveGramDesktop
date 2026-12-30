@@ -7,7 +7,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/widgets/chat_filters_tabs_slider.h"
 
+#include "ui/effects/animation_value.h"
+#include "ui/effects/liquid_glass.h"
 #include "ui/effects/ripple_animation.h"
+#include "ui/painter.h"
 #include "ui/widgets/side_bar_button.h"
 
 #include "styles/style_dialogs.h"
@@ -109,11 +112,16 @@ auto ChatsFiltersTabs::sectionIcon(int index) const
 
 int ChatsFiltersTabs::iconExtraWidth(
 		const style::internal::Icon *icon) const {
+	const auto width = !icon
+		? 0
+		: _capsule
+		? int(std::lround(icon->width() * (22. / icon->height())))
+		: icon->width();
 	return !icon
 		? 0
 		: (_tabsMode == ChatsFiltersTabsMode::TextAndIcons)
-		? (icon->width() + _iconSkip)
-		: icon->width();
+		? (width + _iconSkip)
+		: width;
 }
 
 int ChatsFiltersTabs::badgeExtraWidth(int index) const {
@@ -235,6 +243,24 @@ QImage ChatsFiltersTabs::cacheUnreadCount(int count, bool muted) const {
 	return image;
 }
 
+void ChatsFiltersTabs::setCapsuleStyle(bool enabled) {
+	if (_capsule == enabled) {
+		return;
+	}
+	_capsule = enabled;
+	_capsuleInited = false;
+	_capsuleAnimation.stop();
+	update();
+}
+
+auto ChatsFiltersTabs::capsuleCurrent() const -> CapsuleRange {
+	const auto t = _capsuleAnimation.value(1.);
+	return {
+		_capsuleFrom.left + (_capsuleTo.left - _capsuleFrom.left) * t,
+		_capsuleFrom.width + (_capsuleTo.width - _capsuleFrom.width) * t,
+	};
+}
+
 void ChatsFiltersTabs::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 
@@ -300,7 +326,10 @@ void ChatsFiltersTabs::paintEvent(QPaintEvent *e) {
 				: section.label.maxWidth();
 			p.setPen(anim::pen(_st.labelFg, _st.labelFgActive, active));
 			if (icon) {
-				const auto size = icon->size();
+				const auto scale = _capsule ? (22. / icon->height()) : 1.;
+				const auto size = QSize(
+					int(std::lround(icon->width() * scale)),
+					int(std::lround(icon->height() * scale)));
 				const auto top = _st.labelTop
 					+ (fontHeight - size.height()) / 2;
 				const auto pos = QPoint(labelLeft, top);
@@ -313,7 +342,16 @@ void ChatsFiltersTabs::paintEvent(QPaintEvent *e) {
 				const auto rect = myrtlrect(QRect(pos, size));
 				if (!paintEmoji
 					|| !paintEmoji(p, rect, color)) {
-					icon->paint(p, pos, width(), color);
+					if (scale != 1.) {
+						p.save();
+						p.setRenderHint(QPainter::SmoothPixmapTransform);
+						p.translate(pos);
+						p.scale(scale, scale);
+						icon->paint(p, 0, 0, width(), color);
+						p.restore();
+					} else {
+						icon->paint(p, pos, width(), color);
+					}
 				}
 			}
 			if (labelWidth > 0) {
@@ -353,12 +391,64 @@ void ChatsFiltersTabs::paintEvent(QPaintEvent *e) {
 		index++;
 		return true;
 	};
+	if (_capsule) {
+		const auto finalRange = getFinalActiveRange();
+		const auto target = CapsuleRange{
+			float64(finalRange.left),
+			float64(finalRange.width),
+		};
+		if (!_capsuleInited) {
+			_capsuleInited = true;
+			_capsuleFrom = _capsuleTo = target;
+		} else if (target.left != _capsuleTo.left
+			|| target.width != _capsuleTo.width) {
+			_capsuleFrom = capsuleCurrent();
+			_capsuleTo = target;
+			_capsuleAnimation.stop();
+			// Very light overshoot (about 1-2%).
+			const auto softBack = [](float64 delta, float64 dt) {
+				constexpr auto s = 0.4;
+				const auto t = dt - 1.;
+				return delta * (t * t * ((s + 1.) * t + s) + 1.);
+			};
+			_capsuleAnimation.start(
+				[=] { update(); },
+				0.,
+				1.,
+				240,
+				softBack);
+		}
+		const auto current = capsuleCurrent();
+		const auto expand = std::max(_st.strictSkip / 2 - 2, 0);
+		const auto vskip = 6;
+		// The selected tab is a small glass capsule with a rim highlight.
+		const auto capsule = QRect(
+			int(std::lround(current.left - expand + activeHorizontalShift)),
+			vskip,
+			int(std::lround(current.width + 2 * expand)),
+			height() - 2 * vskip);
+		if (!capsule.isEmpty()) {
+			const auto ratio = style::DevicePixelRatio();
+			const auto light = qGray(st::windowBg->c.rgb()) > 128;
+			auto glass = Ui::LiquidGlass::Style();
+			glass.surface = light
+				? QColor(0, 0, 0, 22)
+				: QColor(255, 255, 255, 38);
+			const auto image = _capsuleGlass.renderFlat(
+				capsule.size() * ratio,
+				ratio,
+				glass);
+			if (!image.isNull()) {
+				p.drawImage(capsule.topLeft(), image);
+			}
+		}
+	}
 	enumerateSections(drawSection);
 	if (raisedIndex >= 0) {
 		index = raisedIndex;
 		drawSection(*_sections[raisedIndex].section);
 	}
-	if (_st.barSnapToLabel) {
+	if (_st.barSnapToLabel && !_capsule) {
 		const auto drawRect = [&](QRect rect, bool active) {
 			const auto &bar = active ? _barActive : _bar;
 			if (bar) {

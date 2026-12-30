@@ -1909,7 +1909,7 @@ void History::addEdgesToSharedMedia() {
 }
 
 void History::addOlderSlice(const QVector<MTPMessage> &originalSlice) {
-	const auto slice = DiveGram::RestoreDeleted(this, originalSlice);
+	const auto slice = DiveGram::RestoreDeleted(this, originalSlice, true);
 	if (slice.isEmpty()) {
 		_loadedAtTop = true;
 		checkLocalMessages();
@@ -1959,7 +1959,7 @@ void History::addCreatedOlderSlice(
 }
 
 void History::addNewerSlice(const QVector<MTPMessage> &originalSlice) {
-	const auto slice = DiveGram::RestoreDeleted(this, originalSlice);
+	const auto slice = DiveGram::RestoreDeleted(this, originalSlice, false);
 	bool wasLoadedAtBottom = loadedAtBottom();
 
 	if (slice.isEmpty()) {

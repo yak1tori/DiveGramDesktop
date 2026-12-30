@@ -124,6 +124,7 @@ public:
 	[[nodiscard]] QPixmap grabNonNarrowScrollFrame();
 	void startWidthAnimation();
 	void stopWidthAnimation();
+	void setPillShown(bool shown);
 
 	bool hasTopBarShadow() const {
 		return true;
@@ -368,6 +369,13 @@ private:
 	std::unique_ptr<HistoryView::ContactStatus> _forumReportBar;
 
 	base::unique_qptr<Ui::RpWidget> _chatFilters;
+	base::unique_qptr<Ui::RpWidget> _chatFiltersShadow;
+	QImage _chatFiltersShadowImage;
+	QSize _chatFiltersShadowShape;
+	bool _chatFiltersShadowLight = false;
+	Ui::Animations::Simple _pillSlide;
+	bool _pillWanted = true;
+	int _chatFiltersContentWidth = 0;
 
 	base::unique_qptr<Ui::SlideWrap<Ui::RpWidget>> _topBarSuggestion;
 	base::unique_qptr<Ui::RpWidget> _topBarSuggestionPlaceholder;

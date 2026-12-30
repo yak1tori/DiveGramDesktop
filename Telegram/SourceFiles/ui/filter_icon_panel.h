@@ -40,6 +40,7 @@ public:
 	void toggleAnimated();
 
 	[[nodiscard]] rpl::producer<FilterIconChosen> chosen() const;
+	[[nodiscard]] rpl::producer<> moreEmojiRequests() const;
 
 private:
 	void enterEventHook(QEnterEvent *e) override;
@@ -76,6 +77,7 @@ private:
 
 	const not_null<Ui::RpWidget*> _inner;
 	rpl::event_stream<FilterIconChosen> _chosen;
+	rpl::event_stream<> _moreEmoji;
 	Ui::RoundRect _innerBg;
 
 	int _selected = -1;

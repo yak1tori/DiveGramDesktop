@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/effects/radial_animation.h"
 #include "ui/effects/ripple_animation.h"
 #include "ui/painter.h"
+#include "styles/palette.h"
 
 #include "styles/style_chat_helpers.h"
 
@@ -20,14 +21,35 @@ EmojiButton::EmojiButton(QWidget *parent, const style::EmojiButton &st)
 , _st(st) {
 	resize(_st.inner.width, _st.inner.height);
 	setCursor(style::cur_pointer);
+
+	auto options = Ui::LiquidGlass::ButtonInteractor::Options();
+	options.shape = [=] { return circleRect(); };
+	_liquid = std::make_unique<Ui::LiquidGlass::ButtonInteractor>(
+		this,
+		options);
+}
+
+QRect EmojiButton::circleRect() const {
+	return Ui::LiquidGlass::ButtonCircle(
+		size(),
+		QPoint(width() / 2, height() / 2));
 }
 
 void EmojiButton::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 
-	p.fillRect(e->rect(), _st.bg);
+	if (!_liquid || !_liquid->grabbing()) {
+		p.fillRect(e->rect(), _st.bg);
+	}
+	if (_liquid && _liquid->overlayActive()) {
+		return;
+	}
 	const auto &st = _st.inner;
-	paintRipple(p, st.rippleAreaPosition.x(), st.rippleAreaPosition.y(), _rippleOverride ? &(*_rippleOverride)->c : nullptr);
+	Ui::LiquidGlass::PaintButtonCircle(
+		p,
+		circleRect(),
+		qGray(st::windowBg->c.rgb()) > 128,
+		isOver() || isDown());
 
 	const auto over = isOver();
 	const auto loadingState = _loading

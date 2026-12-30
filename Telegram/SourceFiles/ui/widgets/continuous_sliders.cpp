@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/widgets/continuous_sliders.h"
 
+#include "ui/effects/liquid_glass.h"
+
 #include "base/platform/base_platform_info.h"
 #include "base/timer.h"
 #include "base/weak_qptr.h"
@@ -267,6 +269,113 @@ void FilledSlider::paintEvent(QPaintEvent *e) {
 
 MediaSlider::MediaSlider(QWidget *parent, const style::MediaSlider &st) : ContinuousSlider(parent)
 , _st(st) {
+	_thumbAnimation.init([=](crl::time now) {
+		const auto seconds = _thumbTime
+			? std::clamp((now - _thumbTime) / 1000., 0., 0.05)
+			: (1. / 60.);
+		_thumbTime = now;
+		if (!isVisible()) {
+			// Closed while held: drop the floating thumb.
+			_thumb.release();
+			if (_thumbOverlay) {
+				_thumbOverlay->hide();
+			}
+			_thumbTime = 0;
+			return false;
+		}
+		const auto moving = _thumb.step(seconds);
+		update();
+		updateThumbOverlay();
+		if (!moving && !isChanging()) {
+			_thumbTime = 0;
+			if (_thumbOverlay) {
+				_thumbOverlay->update(_thumbDirty);
+				_thumbOverlay->hide();
+			}
+			update();
+			return false;
+		}
+		return true;
+	});
+}
+
+bool MediaSlider::thumbOverlayShown() const {
+	return _thumbOverlay && _thumbOverlay->isVisible();
+}
+
+void MediaSlider::showThumbOverlay() {
+	const auto window = this->window();
+	if (!window) {
+		return;
+	}
+	if (!_thumbOverlay) {
+		_thumbOverlay = new Ui::LiquidGlass::OverlayLayer(
+			window,
+			[=](QPainter &p, QRect clip) {
+				if (!_thumbShown) {
+					return;
+				}
+				p.setClipRect(clip);
+				p.translate(QPointF(mapTo(this->window(), QPoint())));
+				paintThumb(p);
+			});
+	}
+	static_cast<Ui::LiquidGlass::OverlayLayer*>(
+		_thumbOverlay.data())->showOnTop();
+	_thumbDirty = QRect();
+}
+
+void MediaSlider::updateThumbOverlay() {
+	if (!_thumbOverlay || !_thumbOverlay->isVisible() || !_thumbShown) {
+		return;
+	}
+	const auto origin = QPointF(mapTo(window(), QPoint()));
+	const auto half = QSizeF(
+		_thumbBase.width() * 1.8,
+		_thumbBase.height() * 1.8);
+	const auto bounds = QRectF(
+		origin + _thumbCenter - QPointF(half.width(), half.height()),
+		QSizeF(half.width() * 2., half.height() * 2.)).toAlignedRect();
+	_thumbOverlay->update(
+		_thumbDirty.isNull() ? bounds : _thumbDirty.united(bounds));
+	_thumbDirty = bounds;
+}
+
+MediaSlider::~MediaSlider() {
+	// The overlay belongs to the window and paints through this slider.
+	delete _thumbOverlay.data();
+}
+
+void MediaSlider::startThumbAnimation() {
+	if (!_thumbAnimation.animating()) {
+		_thumbAnimation.start();
+	}
+}
+
+void MediaSlider::mousePressEvent(QMouseEvent *e) {
+	ContinuousSlider::mousePressEvent(e);
+	if (isChanging()) {
+		// What the slider lies on, taken before the thumb floats over it.
+		_thumbBackground = QColor(0, 0, 0, 0);
+		if (const auto window = this->window()) {
+			const auto x = (getCurrentValue() < 0.5) ? (width() - 2) : 1;
+			const auto shot = Ui::GrabWidget(
+				window,
+				QRect(mapTo(window, QPoint(x, 1)), QSize(1, 1))).toImage();
+			if (!shot.isNull()) {
+				_thumbBackground = shot.pixelColor(0, 0);
+			}
+		}
+		_thumb.press(1.5);
+		showThumbOverlay();
+		startThumbAnimation();
+	}
+}
+
+void MediaSlider::mouseReleaseEvent(QMouseEvent *e) {
+	ContinuousSlider::mouseReleaseEvent(e);
+	_thumb.release();
+	startThumbAnimation();
 }
 
 QSize MediaSlider::getSeekDecreaseSize() const {
@@ -355,10 +464,19 @@ void MediaSlider::paintEvent(QPaintEvent *e) {
 	const auto over = getCurrentOverFactor();
 	const auto seekRect = getSeekRect();
 
+	_thumbShown = false;
+
+	// The thumb and the fill follow the value with a damped spring.
+	_thumb.setValue(getCurrentValue());
+	if (!_thumb.idle()) {
+		startThumbAnimation();
+	}
+	const auto smoothed = std::clamp(_thumb.value(), 0., 1.);
+
 	// invert colors and value for vertical
 	const auto value = horizontal
-		? getCurrentValue()
-		: (1. - getCurrentValue());
+		? smoothed
+		: (1. - smoothed);
 
 	// receivedTill is not supported for vertical
 	const auto receivedTill = horizontal
@@ -563,8 +681,110 @@ void MediaSlider::paintEvent(QPaintEvent *e) {
 			if (borderWidth > 0) {
 				ellipseRect -= Margins(borderHalf);
 			}
-			p.drawEllipse(ellipseRect);
+			if (ellipseRect.width() > 0 && ellipseRect.height() > 0) {
+				_thumbHorizontal = horizontal;
+				_thumbBase = horizontal
+					? QSizeF(ellipseRect.height() * 1.6, ellipseRect.height())
+					: QSizeF(ellipseRect.width(), ellipseRect.width() * 1.6);
+				auto center = QPointF(ellipseRect.center())
+					+ QPointF(0.5, 0.5);
+				// The capsule never leaves the slider at the ends.
+				if (horizontal) {
+					center.setX(std::clamp(
+						center.x(),
+						_thumbBase.width() / 2.,
+						width() - _thumbBase.width() / 2.));
+				} else {
+					center.setY(std::clamp(
+						center.y(),
+						_thumbBase.height() / 2.,
+						height() - _thumbBase.height() / 2.));
+				}
+				_thumbCenter = center;
+				_thumbActiveFg = activeFg;
+				_thumbInactiveFg = inactiveFg;
+				_thumbShown = true;
+				if (!thumbOverlayShown()) {
+					paintThumb(p);
+				}
+			}
 		}
+	}
+}
+
+void MediaSlider::paintThumb(QPainter &p) {
+	const auto horizontal = _thumbHorizontal;
+	const auto ratio = p.device()->devicePixelRatio();
+	const auto press = _thumb.pressProgress();
+
+	// A capsule that squashes with the speed and grows when pressed.
+	const auto size = QSizeF(
+		_thumbBase.width() * _thumb.scaleX(),
+		_thumbBase.height() * _thumb.scaleY());
+	const auto center = _thumbCenter;
+	const auto rect = QRect(
+		int(std::lround(center.x() - size.width() / 2.)),
+		int(std::lround(center.y() - size.height() / 2.)),
+		std::max(int(std::lround(size.width())), 2),
+		std::max(int(std::lround(size.height())), 2));
+	const auto device = QSize(
+		int(std::lround(rect.width() * ratio)),
+		int(std::lround(rect.height() * ratio)));
+
+	auto shadow = Ui::LiquidGlass::Renderer::renderShadow(
+		device,
+		ratio,
+		-1.f,
+		8.f,
+		1.5f,
+		QColor(0, 0, 0, 56),
+		8);
+	if (!shadow.isNull()) {
+		p.drawImage(rect.topLeft() - QPoint(8, 8), shadow);
+	}
+
+	auto glass = Ui::LiquidGlass::Style();
+	glass.surface = QColor(255, 255, 255);
+	glass.surface.setAlphaF(float(1. - press));
+	QImage image;
+	if (press > 0.02 && horizontal) {
+		// What is under the thumb: the track, to be refracted by the lens.
+		auto backdrop = QImage(device, QImage::Format_ARGB32_Premultiplied);
+		backdrop.setDevicePixelRatio(ratio);
+		backdrop.fill(_thumbBackground);
+		{
+			auto q = QPainter(&backdrop);
+			q.setRenderHint(QPainter::Antialiasing);
+			q.setPen(Qt::NoPen);
+			q.translate(-QPointF(rect.topLeft()));
+			const auto track = QRectF(
+				0.,
+				(height() - _st.width) / 2.,
+				width(),
+				_st.width);
+			const auto radius = _st.width / 2.;
+			q.setBrush(_thumbInactiveFg);
+			q.drawRoundedRect(track, radius, radius);
+			q.setBrush(_thumbActiveFg);
+			q.drawRoundedRect(
+				QRectF(0., track.y(), center.x(), track.height()),
+				radius,
+				radius);
+		}
+		backdrop.setDevicePixelRatio(1.);
+		glass.blurRadius = float(8. * (1. - press));
+		glass.refractionHeight = float(10. * press);
+		glass.refractionAmount = float(14. * press);
+		glass.saturation = 1.f;
+		glass.highlightAlpha = float(0.6 * press);
+		image = _thumbGlass.render(backdrop, ratio, glass);
+	}
+	if (image.isNull()) {
+		glass.highlightAlpha = float(0.6 * press);
+		image = _thumbGlass.renderFlat(device, ratio, glass);
+	}
+	if (!image.isNull()) {
+		p.drawImage(rect.topLeft(), image);
 	}
 }
 

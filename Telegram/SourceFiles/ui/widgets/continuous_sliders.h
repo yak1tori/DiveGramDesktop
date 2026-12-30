@@ -10,6 +10,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/effects/animations.h"
 #include "ui/rp_widget.h"
 
+#include "ui/effects/animations.h"
+#include "ui/effects/liquid_glass.h"
+#include "ui/effects/liquid_motion.h"
+#include "ui/effects/liquid_spring.h"
+
 namespace base {
 class Timer;
 } // namespace base
@@ -148,6 +153,8 @@ private:
 
 class MediaSlider : public ContinuousSlider {
 public:
+	~MediaSlider() override;
+
 	struct ColorOverrides {
 		std::optional<QColor> activeFg;
 		std::optional<QColor> activeBg;
@@ -249,6 +256,8 @@ public:
 
 protected:
 	void paintEvent(QPaintEvent *e) override;
+	void mousePressEvent(QMouseEvent *e) override;
+	void mouseReleaseEvent(QMouseEvent *e) override;
 
 private:
 	struct Divider {
@@ -260,9 +269,29 @@ private:
 	float64 getOverDuration() const override;
 	void rebuildDividerExclusion();
 
+	void startThumbAnimation();
+	void paintThumb(QPainter &p);
+	void showThumbOverlay();
+	void updateThumbOverlay();
+	[[nodiscard]] bool thumbOverlayShown() const;
+
 	const style::MediaSlider &_st;
 	bool _alwaysDisplayMarker = false;
 	bool _paintDisabled = false;
+
+	Ui::LiquidGlass::ThumbMotion _thumb;
+	Ui::LiquidGlass::Renderer _thumbGlass;
+	Ui::Animations::Basic _thumbAnimation;
+	crl::time _thumbTime = 0;
+	QPointer<QWidget> _thumbOverlay;
+	QPointF _thumbCenter;
+	QSizeF _thumbBase;
+	QBrush _thumbActiveFg;
+	QBrush _thumbInactiveFg;
+	QColor _thumbBackground = QColor(0, 0, 0, 0);
+	QRect _thumbDirty;
+	bool _thumbHorizontal = true;
+	bool _thumbShown = false;
 
 	std::vector<Divider> _dividers;
 	DividerStyle _dividerStyle = DividerStyle::Marks;

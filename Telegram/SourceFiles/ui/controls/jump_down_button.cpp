@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "ui/effects/ripple_animation.h"
 #include "ui/unread_badge_paint.h"
+#include "styles/palette.h"
 
 #include "styles/style_chat_helpers.h"
 
@@ -22,7 +23,19 @@ JumpDownButton::JumpDownButton(
 	resize(_st.width, _st.height);
 	setCursor(style::cur_pointer);
 
+	auto options = Ui::LiquidGlass::ButtonInteractor::Options();
+	options.shape = [=] { return circleRect(); };
+	_liquid = std::make_unique<Ui::LiquidGlass::ButtonInteractor>(
+		this,
+		options);
+
 	hide();
+}
+
+QRect JumpDownButton::circleRect() const {
+	return QRect(
+		_st.rippleAreaPosition,
+		QSize(_st.rippleAreaSize, _st.rippleAreaSize));
 }
 
 QImage JumpDownButton::prepareRippleMask() const {
@@ -35,14 +48,41 @@ QPoint JumpDownButton::prepareRippleStartPosition() const {
 }
 
 void JumpDownButton::paintEvent(QPaintEvent *e) {
+	if (_liquid && _liquid->overlayActive()) {
+		return;
+	}
 	auto p = QPainter(this);
 
 	const auto over = isOver();
 	const auto down = isDown();
-	((over || down)
-		? _st.iconBelowOver
-		: _st.iconBelow).paint(p, _st.iconPosition, width());
-	paintRipple(p, _st.rippleAreaPosition.x(), _st.rippleAreaPosition.y());
+	{
+		// A floating glass circle with a soft shadow.
+		const auto circle = circleRect();
+		const auto ratio = p.device()->devicePixelRatio();
+		const auto light = qGray(st::windowBg->c.rgb()) > 128;
+		const auto shadow = Ui::LiquidGlass::Renderer::renderShadow(
+			circle.size() * ratio,
+			ratio,
+			-1.f,
+			4.f,
+			1.f,
+			QColor(0, 0, 0, light ? 50 : 90),
+			3);
+		if (!shadow.isNull()) {
+			p.drawImage(circle.topLeft() - QPoint(3, 3), shadow);
+		}
+		auto glass = Ui::LiquidGlass::Style();
+		glass.surface = st::windowBg->c;
+		glass.surface.setAlphaF((over || down) ? 0.96f : 0.86f);
+		glass.highlightAlpha = 0.15f;
+		const auto image = Ui::LiquidGlass::FlatGlass(
+			circle.size() * ratio,
+			ratio,
+			glass);
+		if (!image.isNull()) {
+			p.drawImage(circle.topLeft(), image);
+		}
+	}
 	((over || down)
 		? _st.iconAboveOver
 		: _st.iconAbove).paint(p, _st.iconPosition, width());

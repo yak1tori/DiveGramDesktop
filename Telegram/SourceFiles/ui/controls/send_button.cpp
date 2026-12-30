@@ -7,6 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/controls/send_button.h"
 
+#include "ui/effects/liquid_motion.h"
+#include "styles/palette.h"
+
 #include "lang/lang_keys.h"
 #include "lang/lang_tag.h"
 #include "lottie/lottie_icon.h"
@@ -200,6 +203,18 @@ void SendButton::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 
 	auto over = (isDown() || isOver());
+
+	if (_state.type == Type::Record
+		|| _state.type == Type::Round
+		|| _state.type == Type::Cancel) {
+		Ui::LiquidGlass::PaintButtonCircle(
+			p,
+			Ui::LiquidGlass::ButtonCircle(
+				size(),
+				rect().center() + QPoint(1, 1)),
+			qGray(st::windowBg->c.rgb()) > 128,
+			over);
+	}
 
 	if (_voiceRoundAnimating) {
 		paintVoiceRoundIcon(p, over);

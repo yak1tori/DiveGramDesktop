@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/application.h"
 #include "lang/lang_keys.h"
 #include "ui/effects/panel_animation.h"
+#include "ui/emoji_config.h"
 #include "ui/image/image_prepare.h"
 #include "ui/widgets/shadow.h"
 #include "ui/cached_round_corners.h"
@@ -85,6 +86,10 @@ rpl::producer<FilterIconChosen> FilterIconPanel::chosen() const {
 	return _chosen.events();
 }
 
+rpl::producer<> FilterIconPanel::moreEmojiRequests() const {
+	return _moreEmoji.events();
+}
+
 void FilterIconPanel::setup() {
 	setupInner();
 	resize(_inner->rect().marginsAdded(innerPadding()).size());
@@ -106,7 +111,7 @@ void FilterIconPanel::setup() {
 }
 
 void FilterIconPanel::setupInner() {
-	const auto count = kIcons.size();
+	const auto count = kIcons.size() + 1;
 	const auto rows = (count / kIconsPerRow)
 		+ ((count % kIconsPerRow) ? 1 : 0);
 	const auto single = st::windowFilterIconSingle;
@@ -131,7 +136,7 @@ void FilterIconPanel::setupInner() {
 			tr::lng_filters_icon_header(tr::now));
 
 		const auto selected = (_pressed >= 0) ? _pressed : _selected;
-		for (auto i = 0; i != kIcons.size(); ++i) {
+		for (auto i = 0; i != int(kIcons.size()) + 1; ++i) {
 			const auto rect = countRect(i);
 			if (!rect.intersects(clip)) {
 				continue;
@@ -143,6 +148,23 @@ void FilterIconPanel::setupInner() {
 					rect,
 					st::dialogsBgOver,
 					Ui::StickerHoverCorners);
+			}
+			if (i == int(kIcons.size())) {
+				// Any emoji: opens the regular emoji panel.
+				const auto smile = Ui::Emoji::Find(
+					QString::fromUtf8("\xF0\x9F\x98\x80"));
+				if (smile) {
+					const auto native = Ui::Emoji::GetSizeLarge();
+					const auto logical = native
+						/ int(style::DevicePixelRatio());
+					Ui::Emoji::Draw(
+						p,
+						smile,
+						native,
+						rect.x() + (rect.width() - logical) / 2,
+						rect.y() + (rect.height() - logical) / 2);
+				}
+				continue;
 			}
 			const auto icon = LookupFilterIcon(kIcons[i]).normal;
 			icon->paintInCenter(
@@ -224,7 +246,7 @@ void FilterIconPanel::mouseMove(QPoint position) {
 		const auto column = point.x() / st::windowFilterIconSingle.width();
 		const auto row = point.y() / st::windowFilterIconSingle.height();
 		const auto index = row * kIconsPerRow + column;
-		setSelected(index < kIcons.size() ? index : -1);
+		setSelected(index < int(kIcons.size()) + 1 ? index : -1);
 	}
 }
 
@@ -241,7 +263,9 @@ void FilterIconPanel::mouseRelease(Qt::MouseButton button) {
 	}
 	const auto pressed = _pressed;
 	setPressed(-1);
-	if (pressed == _selected && pressed >= 0) {
+	if (pressed == _selected && pressed == int(kIcons.size())) {
+		_moreEmoji.fire({});
+	} else if (pressed == _selected && pressed >= 0) {
 		Assert(pressed < kIcons.size());
 		_chosen.fire({
 			.icon = kIcons[pressed],

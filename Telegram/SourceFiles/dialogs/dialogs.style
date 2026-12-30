@@ -895,6 +895,19 @@ dialogsSearchTabs: SettingsSlider(defaultSettingsSlider) {
 	ripple: defaultRippleAnimation;
 }
 
+dialogsFoldersPill: SettingsSlider(dialogsSearchTabs) {
+	padding: 0px;
+	height: 54px;
+	barTop: 0px;
+	barStroke: 0px;
+	strictSkip: 34px;
+	labelTop: 17px;
+	rippleBottomSkip: 0px;
+	rippleBg: transparent;
+	rippleBgActive: transparent;
+}
+dialogsFoldersPillInset: 6px;
+
 chatsFiltersTabs: SettingsSlider(dialogsSearchTabs) {
 	rippleBottomSkip: 0px;
 }

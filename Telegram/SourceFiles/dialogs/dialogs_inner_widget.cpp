@@ -5310,6 +5310,14 @@ void InnerWidget::editOpenedFilter() {
 	}
 }
 
+void InnerWidget::setBottomExtra(int extra) {
+	if (_bottomExtra == extra) {
+		return;
+	}
+	_bottomExtra = extra;
+	refresh();
+}
+
 void InnerWidget::refresh(bool toTop) {
 	_rowsScrollCache.clear();
 	_cachedRows.clear();
@@ -5353,7 +5361,9 @@ void InnerWidget::refresh(bool toTop) {
 			h = searchedOffset() + (_searchResults.size() * _st->height);
 		}
 	}
-	resize(width(), h);
+	resize(
+		width(),
+		h + ((_state == WidgetState::Default && h > 0) ? _bottomExtra : 0));
 	if (toTop) {
 		stopReorderPinned();
 		jumpToTop();

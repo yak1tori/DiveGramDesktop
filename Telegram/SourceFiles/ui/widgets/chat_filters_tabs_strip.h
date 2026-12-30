@@ -32,6 +32,8 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 	ChatHelpers::PauseReason pauseLevel,
 	Window::SessionController *controller = nullptr,
 	bool trackActiveFilterAndUnreadAndReorder = false,
-	bool handleKeyboardSwitch = false);
+	bool handleKeyboardSwitch = false,
+	bool pillStyle = false,
+	Fn<void(int)> contentWidthChanged = nullptr);
 
 } // namespace Ui

@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/data_histories.h"
 
+#include "divegram/divegram_deleted.h"
+
 #include "api/api_text_entities.h"
 #include "apiwrap.h"
 #include "base/random.h"
@@ -1067,6 +1069,7 @@ void Histories::deleteMessages(const MessageIdsList &ids, bool revoke) {
 		const auto history = item->history();
 		const auto wasLast = (history->lastMessage() == item);
 		const auto wasInChats = (history->chatListMessage() == item);
+		DiveGram::ForgetDeleted(item);
 		item->destroy();
 
 		if (wasLast || wasInChats) {

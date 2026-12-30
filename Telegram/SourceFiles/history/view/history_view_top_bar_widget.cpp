@@ -58,6 +58,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/popup_menu.h"
 #include "ui/widgets/shadow.h"
 #include "ui/wrap/fade_wrap.h"
+#include "ui/effects/liquid_glass.h"
 #include "ui/painter.h"
 #include "ui/ui_utility.h"
 #include "ui/unread_badge.h"
@@ -541,7 +542,28 @@ void TopBarWidget::paintEvent(QPaintEvent *e) {
 		: -st::topBarHeight;
 	const auto slidingTop = std::max(selectedButtonsTop, searchFieldTop);
 
-	p.fillRect(QRect(0, 0, width(), st::topBarHeight), st::topBarBg);
+	if (_floatingPill) {
+		// Liquid glass pill instead of a full-width bar.
+		static auto glass = Ui::LiquidGlass::Renderer();
+		const auto pill = QRect(
+			2,
+			4,
+			std::max(width() - 4, 0),
+			st::topBarHeight - 8);
+		const auto ratio = style::DevicePixelRatio();
+		const auto light = qGray(st::topBarBg->c.rgb()) > 128;
+		const auto image = glass.renderFlat(
+			pill.size() * ratio,
+			ratio,
+			Ui::LiquidGlass::ThemedStyle(light, 0.7f));
+		if (!image.isNull()) {
+			p.drawImage(pill.topLeft(), image);
+		}
+	} else {
+		p.fillRect(
+			QRect(0, 0, width(), st::topBarHeight),
+			st::topBarBg);
+	}
 	if (slidingTop < 0) {
 		p.translate(0, slidingTop + st::topBarHeight);
 		paintTopBar(p);
@@ -1343,10 +1365,23 @@ void TopBarWidget::finishAnimating() {
 	update();
 }
 
+void TopBarWidget::setFloatingPill(bool enabled) {
+	if (_floatingPill == enabled) {
+		return;
+	}
+	_floatingPill = enabled;
+	setAttribute(
+		Qt::WA_OpaquePaintEvent,
+		!_animatingMode && !_floatingPill);
+	update();
+}
+
 void TopBarWidget::setAnimatingMode(bool enabled) {
 	if (_animatingMode != enabled) {
 		_animatingMode = enabled;
-		setAttribute(Qt::WA_OpaquePaintEvent, !_animatingMode);
+		setAttribute(
+			Qt::WA_OpaquePaintEvent,
+			!_animatingMode && !_floatingPill);
 		finishAnimating();
 	} else if (!enabled) {
 		finishAnimating();

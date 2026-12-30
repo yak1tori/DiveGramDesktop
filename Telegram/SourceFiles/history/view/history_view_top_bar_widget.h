@@ -80,6 +80,7 @@ public:
 		return _membersShowAreaActive.events();
 	}
 	void setAnimatingMode(bool enabled);
+	void setFloatingPill(bool enabled);
 
 	void setActiveChat(
 		ActiveChat activeChat,
@@ -274,6 +275,7 @@ private:
 	int _rightTaken = 0;
 	float64 _titleShownRatio = 1.;
 	bool _animatingMode = false;
+	bool _floatingPill = false;
 	std::unique_ptr<Ui::InfiniteRadialAnimation> _connecting;
 
 	SendActionPainter *_sendAction = nullptr;

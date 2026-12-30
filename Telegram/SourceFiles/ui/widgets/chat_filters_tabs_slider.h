@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "ui/widgets/chat_filters_tabs_mode.h"
 #include "ui/widgets/discrete_sliders.h"
+#include "ui/effects/liquid_glass.h"
 #include "ui/filter_title_icon.h"
 #include "ui/unread_badge_paint.h"
 
@@ -63,6 +64,9 @@ public:
 
 	void stopAnimation();
 
+	// Draws the active tab as a rounded capsule that moves with a spring.
+	void setCapsuleStyle(bool enabled);
+
 protected:
 	struct ShiftedSection {
 		not_null<Ui::DiscreteSlider::Section*> section;
@@ -113,6 +117,18 @@ private:
 	Fn<bool()> _emojiPaused;
 
 	int _reordering = 0;
+
+	struct CapsuleRange {
+		float64 left = 0.;
+		float64 width = 0.;
+	};
+	[[nodiscard]] CapsuleRange capsuleCurrent() const;
+	bool _capsule = false;
+	bool _capsuleInited = false;
+	CapsuleRange _capsuleFrom;
+	CapsuleRange _capsuleTo;
+	Ui::Animations::Simple _capsuleAnimation;
+	Ui::LiquidGlass::Renderer _capsuleGlass;
 
 	rpl::lifetime _paletteLifetime;
 	rpl::event_stream<int> _contextMenuRequested;

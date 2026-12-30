@@ -9,6 +9,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "ui/widgets/buttons.h"
 
+#include "ui/effects/liquid_motion.h"
+
 namespace Ui {
 
 class JumpDownButton : public RippleButton {
@@ -27,7 +29,10 @@ protected:
 	QPoint prepareRippleStartPosition() const override;
 
 private:
+	[[nodiscard]] QRect circleRect() const;
+
 	const style::TwoIconButton &_st;
+	std::unique_ptr<Ui::LiquidGlass::ButtonInteractor> _liquid;
 
 	int _unreadCount = 0;
 

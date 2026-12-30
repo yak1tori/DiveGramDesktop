@@ -209,6 +209,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/popup_menu.h"
 #include "ui/emoji_config.h"
 #include "ui/item_text_options.h"
+#include "ui/effects/liquid_glass.h"
 #include "ui/painter.h"
 #include "ui/power_saving.h"
 #include "ui/rect.h"
@@ -400,6 +401,7 @@ HistoryWidget::HistoryWidget(
 	// its left. The outer ordering above sees each of them as a single
 	// child and keeps whatever order they have, so they arrange themselves.
 	_topBar->setVisualTabOrder(true);
+	_topBar->setFloatingPill(true);
 	_topBars->setVisualTabOrder(true);
 	_muteUnmute->setVisualTabOrder(true);
 
@@ -11735,7 +11737,34 @@ void HistoryWidget::drawField(QPainter &p, const QRect &rect) {
 	}
 	const auto paused = controller()->isGifPausedAtLeastFor(
 		Window::GifPauseReason::Any);
-	p.fillRect(myrtlrect(0, backy, width(), backh), st::historyReplyBg);
+	const auto plainBar = !_editMsgId
+		&& !_replyTo
+		&& !hasForward
+		&& !_kbReplyTo
+		&& !_previewDrawPreview
+		&& !_suggestOptions;
+	if (plainBar) {
+		// Liquid glass pill instead of a full-width composer bar.
+		static auto glass = Ui::LiquidGlass::Renderer();
+		const auto pill = QRect(
+			8,
+			backy + 4,
+			std::max(width() - 16, 0),
+			backh - 8);
+		const auto ratio = style::DevicePixelRatio();
+		const auto light = qGray(st::historyReplyBg->c.rgb()) > 128;
+		auto glassStyle = Ui::LiquidGlass::ThemedStyle(light, 0.7f);
+		glassStyle.cornerRadius = std::min(pill.height() / 2.f, 26.f);
+		const auto image = glass.renderFlat(
+			pill.size() * ratio,
+			ratio,
+			glassStyle);
+		if (!image.isNull()) {
+			p.drawImage(pill.topLeft(), image);
+		}
+	} else {
+		p.fillRect(myrtlrect(0, backy, width(), backh), st::historyReplyBg);
+	}
 
 	const auto media = (!_previewDrawPreview
 			&& drawMsgText

@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 #include "ui/widgets/buttons.h"
+#include "ui/effects/liquid_motion.h"
 
 namespace style {
 struct EmojiButton;
@@ -37,7 +38,10 @@ protected:
 private:
 	void loadingAnimationCallback();
 
+	[[nodiscard]] QRect circleRect() const;
+
 	const style::EmojiButton &_st;
+	std::unique_ptr<Ui::LiquidGlass::ButtonInteractor> _liquid;
 
 	std::unique_ptr<Ui::InfiniteRadialAnimation> _loading;
 

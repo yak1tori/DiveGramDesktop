@@ -91,6 +91,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/painter.h"
 #include "ui/rect.h"
 #include "ui/screen_reader_mode.h"
+#include "ui/effects/liquid_glass.h"
 #include "ui/ui_utility.h"
 #include "window/window_columns.h"
 #include "window/window_connecting_widget.h"
@@ -114,6 +115,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Dialogs {
 namespace {
+
+constexpr auto kPillShadowMargin = 24;
 
 constexpr auto kSearchPerPage = 50;
 constexpr auto kStoriesExpandDuration = crl::time(200);
@@ -2007,11 +2010,112 @@ void Widget::toggleFiltersMenu(bool enabled) {
 			void wheelEvent(QWheelEvent *e) override final {
 				e->accept();
 			}
+			void paintEvent(QPaintEvent *e) override final {
+				auto p = QPainter(this);
+				const auto ratio = style::DevicePixelRatio();
+				const auto device = size() * ratio;
+				const auto light = qGray(st::windowBg->c.rgb()) > 128;
+				auto glass = Ui::LiquidGlass::ThemedStyle(light, 0.4f);
+				glass.highlightAlpha = 0.2f;
+				auto image = QImage();
+				if (_backdrop) {
+					const auto backdrop = _backdrop(size());
+					if (!backdrop.isNull() && backdrop.size() == device) {
+						image = _glass.render(backdrop, ratio, glass);
+					}
+				}
+				if (!image.isNull()) {
+					_lastImage = image;
+				} else if (_lastImage.size() == device) {
+					// The list is not available (an animation): keep the look.
+					image = _lastImage;
+				} else {
+					glass.surface.setAlphaF(0.4);
+					image = _glass.renderFlat(device, ratio, glass);
+				}
+				if (!image.isNull()) {
+					p.drawImage(0, 0, image);
+				}
+			}
+
+		public:
+			void setBackdrop(Fn<QImage(QSize)> backdrop) {
+				_backdrop = std::move(backdrop);
+			}
+
+		private:
+			Fn<QImage(QSize)> _backdrop;
+			Ui::LiquidGlass::Renderer _glass;
+			QImage _lastImage;
 
 		};
 
-		_chatFilters = base::make_unique_q<NoScrollPropagationWidget>(this);
+		auto created = base::make_unique_q<NoScrollPropagationWidget>(this);
+		const auto pill = created.get();
+		_chatFilters = std::move(created);
 		const auto raw = _chatFilters.get();
+		pill->setBackdrop([=, this](QSize size) -> QImage {
+			if (size.isEmpty() || !_scroll || _scroll->isHidden()) {
+				return QImage();
+			}
+			const auto ratio = style::DevicePixelRatio();
+			const auto area = QRect(raw->pos(), size);
+			const auto scrollRect = _scroll->geometry();
+			const auto part = area.intersected(scrollRect);
+			if (part.isEmpty()) {
+				return QImage();
+			}
+			auto image = QImage(
+				size * ratio,
+				QImage::Format_ARGB32_Premultiplied);
+			image.setDevicePixelRatio(ratio);
+			image.fill(st::dialogsBg->c);
+			{
+				auto q = QPainter(&image);
+				Ui::RenderWidget(
+					q,
+					_scroll,
+					part.topLeft() - area.topLeft(),
+					part.translated(-scrollRect.topLeft()));
+			}
+			return image;
+		});
+
+		// Soft shadow under the glass pill.
+		_chatFiltersShadow = base::make_unique_q<Ui::RpWidget>(this);
+		const auto shadow = _chatFiltersShadow.get();
+		shadow->setAttribute(Qt::WA_TransparentForMouseEvents);
+		shadow->stackUnder(raw);
+		shadow->paintRequest() | rpl::on_next([=, this] {
+			const auto margin = kPillShadowMargin;
+			const auto shape = shadow->size()
+				- QSize(2 * margin, 2 * margin);
+			if (shape.isEmpty()) {
+				return;
+			}
+			const auto ratio = style::DevicePixelRatio();
+			const auto light = qGray(st::windowBg->c.rgb()) > 128;
+			if (_chatFiltersShadowImage.isNull()
+				|| _chatFiltersShadowShape != shape
+				|| _chatFiltersShadowLight != light) {
+				_chatFiltersShadowImage
+					= Ui::LiquidGlass::Renderer::renderShadow(
+						shape * ratio,
+						ratio,
+						-1.f,
+						24.f,
+						4.f,
+						QColor(0, 0, 0, light ? 46 : 120),
+						margin);
+				_chatFiltersShadowShape = shape;
+				_chatFiltersShadowLight = light;
+			}
+			auto p = QPainter(shadow);
+			p.drawImage(0, 0, _chatFiltersShadowImage);
+		}, shadow->lifetime());
+		raw->shownValue() | rpl::on_next([=](bool shown) {
+			shadow->setVisible(shown);
+		}, shadow->lifetime());
 		const auto inner = Ui::AddChatFiltersTabsStrip(
 			_chatFilters.get(),
 			&session(),
@@ -2024,27 +2128,29 @@ void Widget::toggleFiltersMenu(bool enabled) {
 			},
 			Window::GifPauseReason::Any,
 			controller(),
-			true);
+			true,
+			false,
+			true,
+			[=, this](int width) {
+				if (_chatFiltersContentWidth != width) {
+					_chatFiltersContentWidth = width;
+					updateControlsGeometry();
+				}
+			});
 		raw->setVisible(_searchState.query.isEmpty()
 			&& !_openedForum
 			&& !_searchState.community
 			&& !searchInPeer());
-		raw->stackUnder(_scroll);
+		raw->raise();
 		raw->resizeToWidth(width());
-		const auto shadow = Ui::CreateChild<Ui::PlainShadow>(raw);
-		shadow->show();
 		inner->sizeValue() | rpl::on_next([=, this](const QSize &s) {
 			raw->resize(s);
-			shadow->setGeometry(
-				0,
-				s.height() - shadow->height(),
-				s.width(),
-				shadow->height());
 			updateControlsGeometry();
 		}, _chatFilters->lifetime());
 		updateControlsGeometry();
 	} else {
 		_chatFilters = nullptr;
+		_chatFiltersShadow = nullptr;
 	}
 }
 
@@ -2591,23 +2697,34 @@ void Widget::startChatsFilterSlide(
 	canvas->setAttribute(Qt::WA_OpaquePaintEvent);
 	canvas->setGeometry(_scroll->rect());
 	const auto animation
-		= canvas->lifetime().make_state<Window::SlideAnimation>();
-	animation->setDirection(slideLeft
-		? Window::SlideDirection::FromLeft
-		: Window::SlideDirection::FromRight);
-	animation->setPixmaps(std::move(wasCache), std::move(nowCache));
-	animation->setDuration(duration);
+		= canvas->lifetime().make_state<Ui::Animations::Simple>();
+
+	// Both lists move together like pages: the new one comes from the
+	// side of its folder, the old one leaves to the opposite side.
 	canvas->paintOn([=](QPainter &p) {
 		p.fillRect(canvas->rect(), st::dialogsBg);
-		animation->paintContents(p);
+		const auto progress = animation->value(1.);
+		const auto width = canvas->width();
+		const auto enterFrom = slideLeft ? -1 : 1;
+		const auto nowX = int(base::SafeRound(
+			enterFrom * width * (1. - progress)));
+		const auto wasX = int(base::SafeRound(
+			-enterFrom * width * progress));
+		p.drawPixmap(QPoint(wasX, 0), wasCache);
+		p.drawPixmap(QPoint(nowX, 0), nowCache);
 	});
 	canvas->show();
 	if (_connecting) {
 		_connecting->raise();
 	}
-	animation->setRepaintCallback([=] { canvas->update(); });
-	animation->setFinishedCallback([=] { _chatsFilterSlideCanvas = nullptr; });
-	animation->start();
+	animation->start([=, this] {
+		canvas->update();
+		if (!animation->animating()) {
+			crl::on_main(canvas, [=, this] {
+				_chatsFilterSlideCanvas = nullptr;
+			});
+		}
+	}, 0., 1., duration * 7 / 5, anim::easeOutCubic);
 }
 
 QPixmap Widget::grabForFolderSlideAnimation() {
@@ -2616,9 +2733,18 @@ QPixmap Widget::grabForFolderSlideAnimation() {
 		_scrollToTop->hide();
 	}
 
+	// The floating folders pill must not slide together with the list.
+	const auto pillHidden = !_chatFilters || _chatFilters->isHidden();
+	if (!pillHidden) {
+		_chatFilters->hide();
+	}
+
 	const auto rect = QRect(0, 0, width(), rect::bottom(_scroll));
 	auto result = Ui::GrabWidget(this, rect);
 
+	if (!pillHidden) {
+		_chatFilters->show();
+	}
 	if (!hidden) {
 		_scrollToTop->show();
 	}
@@ -2798,16 +2924,6 @@ QPixmap Widget::grabNonNarrowScrollFrame() {
 			this,
 			QPoint(),
 			QRect(0, top, wideGeometry.width(), skip));
-		if (_chatFilters
-			&& _searchState.query.isEmpty()
-			&& !_openedForum
-			&& !_searchState.community
-			&& !searchInPeer()) {
-			Ui::RenderWidget(
-				p,
-				_chatFilters,
-				QPoint(0, skip - _chatFilters->height()));
-		}
 		Ui::RenderWidget(p, _scroll, QPoint(0, skip));
 	}
 	if (scrollGeometry != wideGeometry) {
@@ -2830,6 +2946,28 @@ void Widget::startWidthAnimation() {
 		_chatFilters->hide();
 	}
 	updateStoriesVisibility();
+}
+
+void Widget::setPillShown(bool shown) {
+	if (!_chatFilters) {
+		return;
+	}
+	if (_pillWanted == shown) {
+		if (shown && _chatFilters->isHidden() && !_pillSlide.animating()) {
+			_chatFilters->show();
+		}
+		return;
+	}
+	_pillWanted = shown;
+	if (shown) {
+		_chatFilters->show();
+	}
+	_pillSlide.start([=](float64 value) {
+		if (!_pillWanted && value <= 0. && _chatFilters) {
+			_chatFilters->hide();
+		}
+		updateControlsGeometry();
+	}, shown ? 0. : 1., shown ? 1. : 0., 300, anim::easeOutCubic);
 }
 
 void Widget::stopWidthAnimation() {
@@ -2969,9 +3107,6 @@ void Widget::startSlideAnimation(
 	}
 	if (_frozenAccountBar) {
 		_frozenAccountBar->hide();
-	}
-	if (_chatFilters) {
-		_chatFilters->hide();
 	}
 	if (_forumTopShadow) {
 		_forumTopShadow->hide();
@@ -4355,7 +4490,7 @@ bool Widget::applySearchState(SearchState state) {
 	}
 	if (_chatFilters
 		&& (queryEmptyChanged || inChatChanged || communityChanged)) {
-		_chatFilters->setVisible(_searchState.query.isEmpty()
+		setPillShown(_searchState.query.isEmpty()
 			&& !_openedForum
 			&& !_searchState.community
 			&& !searchInPeer());
@@ -4815,9 +4950,6 @@ void Widget::updateControlsGeometry() {
 	if (_forumRequestsBar) {
 		_forumRequestsBar->resizeToWidth(barw);
 	}
-	if (_chatFilters) {
-		_chatFilters->resizeToWidth(barw);
-	}
 	if (_frozenAccountBar) {
 		_frozenAccountBar->resize(barw, _frozenAccountBar->height());
 	}
@@ -4849,17 +4981,58 @@ void Widget::updateControlsGeometry() {
 		}
 		const auto chatFiltersTop = forumReportTop
 			+ (_forumReportBar ? _forumReportBar->bar().height() : 0);
-		if (_chatFilters) {
-			_chatFilters->move(0, chatFiltersTop);
+		const auto filtersShown = _chatFilters
+			&& !_chatFilters->isHidden()
+			&& _chatFilters->height() > 0
+			&& _searchState.query.isEmpty()
+			&& !_openedForum
+			&& !_searchState.community
+			&& !searchInPeer();
+		const auto pillMargin = 12;
+		const auto pillSkip = filtersShown
+			? int((_chatFilters->height() + 2 * pillMargin)
+				* (1. - narrowRatio))
+			: 0;
+		if (_connecting) {
+			_connecting->setBottomSkip(bottomSkip + pillSkip);
 		}
-		const auto scrollTop = chatFiltersTop
-			+ ((_chatFilters
-				&& _searchState.query.isEmpty()
-				&& !_openedForum
-				&& !_searchState.community
-				&& !searchInPeer())
-				? (_chatFilters->height() * (1. - narrowRatio))
-				: 0);
+		if (_layout != Layout::Child) {
+			controller()->setConnectingBottomSkip(bottomSkip + pillSkip);
+		}
+		if (_chatFilters) {
+			const auto maxWidth = std::max(barw - 2 * pillMargin, 0);
+			const auto pillWidth = _chatFiltersContentWidth
+				? std::min(
+					_chatFiltersContentWidth
+						+ 2 * st::dialogsFoldersPillInset,
+					maxWidth)
+				: maxWidth;
+			_chatFilters->resizeToWidth(pillWidth);
+			// Slides up from below (and down again) with the chat list.
+			const auto slide = 1. - _pillSlide.value(_pillWanted ? 1. : 0.);
+			const auto slideOffset = int(std::lround(slide
+				* (_chatFilters->height()
+					+ pillMargin
+					+ kPillShadowMargin
+					+ bottomSkip)));
+			_chatFilters->move(
+				(barw - pillWidth) / 2,
+				height()
+					- bottomSkip
+					- pillMargin
+					- _chatFilters->height()
+					+ slideOffset);
+			_chatFilters->raise();
+			if (_chatFiltersShadow) {
+				const auto margin = kPillShadowMargin;
+				_chatFiltersShadow->setGeometry(
+					_chatFilters->geometry().marginsAdded(
+						QMargins(margin, margin, margin, margin)));
+				_chatFiltersShadow->stackUnder(_chatFilters.get());
+			}
+		}
+		const auto scrollTop = chatFiltersTop;
+		_inner->setBottomExtra(pillSkip);
 		const auto tabsSkip = (_suggestions && _suggestions->tabsOnly())
 			? _suggestions->tabsHeight()
 			: 0;

@@ -5,7 +5,9 @@ a fork of Telegram Desktop (GPLv3).
 #include "settings/sections/settings_divegram.h"
 
 #include "base/weak_ptr.h"
+#include "core/application.h"
 #include "core/click_handler_types.h"
+#include "core/core_settings.h"
 #include "divegram/divegram_settings.h"
 #include "lang/lang_keys.h"
 #include "settings/settings_common_session.h"
@@ -15,6 +17,7 @@ a fork of Telegram Desktop (GPLv3).
 #include "ui/vertical_list.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/checkbox.h"
+#include "ui/widgets/chat_filters_tabs_mode.h"
 #include "ui/widgets/labels.h"
 #include "ui/wrap/vertical_layout.h"
 #include "window/main_window.h"
@@ -212,7 +215,16 @@ private:
 			|| index == DiveGram::Settings::Get().deletedIcon()) {
 			return;
 		}
+		// The highlight jumps over to the chosen icon with a spring.
+		_from = highlightPosition();
+		_to = index;
 		DiveGram::Settings::Get().setDeletedIcon(index);
+		_slide.start(
+			[=] { update(); },
+			0.,
+			1.,
+			360,
+			anim::easeOutBack);
 		update();
 		if (_changed) {
 			_changed(index);
@@ -226,17 +238,24 @@ private:
 		const auto cell = width() / kCount;
 		const auto pad = style::ConvertScale(6);
 		const auto selection = style::ConvertScale(10);
+		if (current >= 0 && current < kCount) {
+			p.setPen(Qt::NoPen);
+			p.setBrush(st::windowBgOver);
+			p.drawRoundedRect(
+				QRectF(
+					highlightPosition() * cell + pad,
+					pad,
+					cell - pad * 2,
+					height() - pad * 2),
+				selection,
+				selection);
+		}
 		for (auto i = 0; i != kCount; ++i) {
 			const auto inside = QRect(
 				i * cell + pad,
 				pad,
 				cell - pad * 2,
 				height() - pad * 2);
-			if (i == current) {
-				p.setPen(Qt::NoPen);
-				p.setBrush(st::windowBgOver);
-				p.drawRoundedRect(inside, selection, selection);
-			}
 			if (const auto icon = DiveGram::DeletedIcon(i)) {
 				icon->paint(
 					p,
@@ -259,7 +278,18 @@ private:
 		}
 	}
 
+	[[nodiscard]] float64 highlightPosition() const {
+		const auto t = _slide.value(1.);
+		const auto to = _slide.animating()
+			? _to
+			: float64(DiveGram::Settings::Get().deletedIcon());
+		return _slide.animating() ? (_from + (to - _from) * t) : to;
+	}
+
 	Fn<void(int)> _changed;
+	Ui::Animations::Simple _slide;
+	float64 _from = 0.;
+	float64 _to = 0.;
 
 };
 
@@ -464,7 +494,8 @@ void DiveGramMessages::setupContent() {
 			content,
 			iconName->value(),
 			st::boxDividerLabel),
-		style::margins(0, 0, 0, st::settingsCheckboxesSkip));
+		style::margins(0, 0, 0, st::settingsCheckboxesSkip),
+		style::al_top);
 	picker->setChanged([=](int index) {
 		iconName->force_assign(iconNames[index]);
 		preview->refresh();
@@ -478,6 +509,85 @@ void DiveGramMessages::setupContent() {
 			"исчезают как обычно. Историю правок смотри в меню "
 			"сообщения (правая кнопка мыши): «История изменений». "
 			"После перезапуска клиента сохранённое пропадает."_q));
+
+	Ui::ResizeFitChild(this, content);
+}
+
+class DiveGramAppearance : public Section<DiveGramAppearance> {
+public:
+	DiveGramAppearance(
+		QWidget *parent,
+		not_null<Window::SessionController*> controller);
+
+	[[nodiscard]] rpl::producer<QString> title() override;
+
+private:
+	void setupContent();
+
+};
+
+DiveGramAppearance::DiveGramAppearance(
+	QWidget *parent,
+	not_null<Window::SessionController*> controller)
+: Section(parent, controller) {
+	setupContent();
+}
+
+rpl::producer<QString> DiveGramAppearance::title() {
+	return rpl::single(u"Оформление"_q);
+}
+
+void DiveGramAppearance::setupContent() {
+	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
+
+	Ui::AddSkip(content);
+	Ui::AddSubsectionTitle(content, rpl::single(u"Папки"_q));
+	{
+		const auto placeGroup = std::make_shared<Ui::RadioenumGroup<bool>>(
+			Core::App().settings().chatFiltersHorizontal());
+		const auto addPlace = [&](bool value, const QString &text) {
+			content->add(
+				object_ptr<Ui::Radioenum<bool>>(
+					content,
+					placeGroup,
+					value,
+					text,
+					st::settingsSendType),
+				st::settingsSendTypePadding);
+		};
+		addPlace(true, u"Снизу (плавающая pill)"_q);
+		addPlace(false, u"Слева (вертикально)"_q);
+		placeGroup->setChangedCallback([=](bool value) {
+			Core::App().settings().setChatFiltersHorizontal(value);
+			Core::App().saveSettingsDelayed();
+		});
+	}
+	Ui::AddSkip(content);
+	Ui::AddSubsectionTitle(content, rpl::single(u"Вид папок"_q));
+	{
+		using Mode = Ui::ChatsFiltersTabsMode;
+		const auto modeGroup = std::make_shared<Ui::RadioenumGroup<Mode>>(
+			Ui::HorizontalChatsFiltersTabsMode(
+				Core::App().settings().chatFiltersTabsMode()));
+		const auto addMode = [&](Mode value, const QString &text) {
+			content->add(
+				object_ptr<Ui::Radioenum<Mode>>(
+					content,
+					modeGroup,
+					value,
+					text,
+					st::settingsSendType),
+				st::settingsSendTypePadding);
+		};
+		addMode(Mode::TextOnly, u"Только название"_q);
+		addMode(Mode::TextAndIcons, u"Иконка и название"_q);
+		addMode(Mode::IconsOnly, u"Только иконка"_q);
+		modeGroup->setChangedCallback([=](Mode value) {
+			Core::App().settings().setChatFiltersTabsMode(value);
+			Core::App().saveSettingsDelayed();
+		});
+	}
+	Ui::AddSkip(content);
 
 	Ui::ResizeFitChild(this, content);
 }
@@ -720,6 +830,15 @@ void DiveGram::setupContent() {
 		{ &st::menuIconDelete });
 	messages->addClickHandler([=] {
 		showOther(DiveGramMessages::Id());
+	});
+
+	const auto appearance = AddButtonWithIcon(
+		content,
+		rpl::single(u"Оформление"_q),
+		st::settingsButton,
+		{ &st::menuIconPalette });
+	appearance->addClickHandler([=] {
+		showOther(DiveGramAppearance::Id());
 	});
 
 	const auto extras = AddButtonWithIcon(

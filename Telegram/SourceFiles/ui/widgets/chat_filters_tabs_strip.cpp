@@ -205,7 +205,9 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 		ChatHelpers::PauseReason pauseLevel,
 		Window::SessionController *controller,
 		bool trackActiveFilterAndUnreadAndReorder,
-		bool handleKeyboardSwitch) {
+		bool handleKeyboardSwitch,
+		bool pillStyle,
+		Fn<void(int)> contentWidthChanged) {
 
 	const auto wrap = Ui::CreateChild<Ui::SlideWrap<Ui::RpWidget>>(
 		parent,
@@ -225,9 +227,14 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 	const auto slider = scroll->setOwnedWidget(
 		object_ptr<Ui::ChatsFiltersTabs>(
 			parent,
-			trackActiveFilterAndUnreadAndReorder
+			pillStyle
+				? st::dialogsFoldersPill
+				: trackActiveFilterAndUnreadAndReorder
 				? st::dialogsSearchTabs
 				: st::chatsFiltersTabs));
+	if (pillStyle) {
+		slider->setCapsuleStyle(true);
+	}
 	const auto state = wrap->lifetime().make_state<State>();
 	const auto reassignUnreadValue = [=] {
 		state->reorderLifetime.destroy();
@@ -411,15 +418,21 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 				: FilterTitleIcon();
 			auto label = title.empty()
 				? tr::marked(allChats)
-				: FilterTitleWithoutIcon(
+				: withIcons
+				? FilterTitleWithoutIcon(
 					std::move(title.text),
-					titleIcon);
+					titleIcon)
+				: FilterTitleWithoutEmojiIcon(std::move(title.text));
 			titles.push_back(title.isStatic
 				? ForceCustomEmojiStatic(std::move(label))
 				: std::move(label));
-			const auto fallback = LookupFilterIcon(filter.id()
+			const auto &filterIcons = LookupFilterIcon(filter.id()
 				? ComputeFilterIcon(filter)
-				: FilterIcon::All).tabs.get();
+				: FilterIcon::All);
+			// The big icon is scaled down in the pill, so it stays sharp.
+			const auto fallback = (pillStyle
+				? filterIcons.normal
+				: filterIcons.tabs).get();
 			icons.push_back({
 				fallback,
 				MakeFilterEmojiIcon(
@@ -575,10 +588,17 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 		parent->widthValue() | rpl::filter(rpl::mappers::_1 > 0),
 		slider->heightValue() | rpl::filter(rpl::mappers::_1 > 0)
 	) | rpl::on_next([=](int w, int h) {
-		scroll->resize(w, h);
+		const auto inset = pillStyle ? st::dialogsFoldersPillInset : 0;
+		scroll->setGeometry(inset, 0, std::max(w - 2 * inset, 0), h);
 		container->resize(w, h);
 		wrap->resize(w, h);
 	}, wrap->lifetime());
+
+	if (contentWidthChanged) {
+		slider->widthValue() | rpl::on_next([=](int w) {
+			contentWidthChanged(w);
+		}, wrap->lifetime());
+	}
 
 	if (handleKeyboardSwitch) {
 		Shortcuts::ChatSwitchRequests(

@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/settings_common.h"
 #include "ui/chat/chats_filter_tag.h"
 #include "ui/controls/emoji_button.h"
+#include "ui/emoji_config.h"
 #include "ui/controls/emoji_button_factory.h"
 #include "ui/effects/animation_value_f.h"
 #include "ui/effects/animations.h"
@@ -253,7 +254,8 @@ void CreateIconSelector(
 		not_null<Window::SessionController*> window,
 		not_null<rpl::variable<Data::ChatFilter>*> data,
 		not_null<rpl::variable<TextWithEntities>*> title,
-		not_null<rpl::variable<bool>*> staticTitle) {
+		not_null<rpl::variable<bool>*> staticTitle,
+		not_null<rpl::variable<QString>*> iconEmoji) {
 	const auto size = st::windowFilterIconUserpicSize;
 	const auto badge = st::windowFilterIconUserpicBadge;
 	const auto badgePosition = st::windowFilterIconUserpicBadgePosition;
@@ -290,8 +292,16 @@ void CreateIconSelector(
 	};
 	const auto refresh = [=] {
 		const auto &filter = data->current();
+		auto withEmoji = title->current();
+		if (const auto emoji = iconEmoji->current(); !emoji.isEmpty()) {
+			const auto shift = int(emoji.size()) + 1;
+			withEmoji.text = emoji + ' ' + withEmoji.text;
+			for (auto &entity : withEmoji.entities) {
+				entity.shiftRight(shift);
+			}
+		}
 		const auto name = Data::ChatFilterTitle{
-			title->current(),
+			std::move(withEmoji),
 			staticTitle->current(),
 		};
 		icon->resolveLifetime.destroy();
@@ -314,6 +324,7 @@ void CreateIconSelector(
 		data->changes() | rpl::to_empty,
 		title->changes() | rpl::to_empty,
 		staticTitle->changes() | rpl::to_empty,
+		iconEmoji->changes() | rpl::to_empty,
 		icon->resolved.events()
 	) | rpl::on_next(refresh, toggle->lifetime());
 	refresh();
@@ -457,12 +468,111 @@ void CreateIconSelector(
 		}, 0., 1., st::windowFilterIconFlyDuration, anim::sineInOut);
 	};
 
+	// Any ordinary emoji at the start of the title is the folder icon.
+	const auto leadingEmojiLength = [=]() -> int {
+		const auto &text = input->getLastText();
+		auto length = 0;
+		if (text.isEmpty()
+			|| !Ui::Emoji::Find(
+				text.constData(),
+				text.constData() + text.size(),
+				&length)) {
+			return 0;
+		}
+		return length;
+	};
+	const auto selectLeadingEmoji = [=] {
+		auto cursor = input->textCursor();
+		cursor.setPosition(0);
+		cursor.setPosition(leadingEmojiLength(), QTextCursor::KeepAnchor);
+		input->setTextCursor(cursor);
+	};
+	const auto clearPresetIcon = [=] {
+		const auto rules = data->current();
+		*data = Data::ChatFilter(
+			rules.id(),
+			rules.title(),
+			QString(),
+			rules.colorIndex(),
+			rules.flags(),
+			rules.always(),
+			rules.pinned(),
+			rules.never());
+	};
+
+	using EmojiSelector = ChatHelpers::TabbedSelector;
+	const auto emojiHolder = toggle->lifetime().make_state<
+		base::unique_qptr<ChatHelpers::TabbedPanel>>();
+	const auto showEmojiPanel = [=] {
+		if (!*emojiHolder) {
+			*emojiHolder = base::make_unique_q<ChatHelpers::TabbedPanel>(
+				outer,
+				window,
+				object_ptr<EmojiSelector>(
+					nullptr,
+					window->uiShow(),
+					Window::GifPauseReason::Layer,
+					EmojiSelector::Mode::EmojiOnly));
+			const auto created = emojiHolder->get();
+			created->setDesiredHeightValues(
+				1.,
+				st::emojiPanMinHeight / 2,
+				st::emojiPanMinHeight);
+			created->hide();
+			created->selector()->setCurrentPeer(window->session().user());
+			created->selector()->emojiChosen(
+			) | rpl::on_next([=](ChatHelpers::EmojiChosen chosen) {
+				*iconEmoji = chosen.emoji->text();
+				clearPresetIcon();
+				created->hideAnimated();
+			}, created->lifetime());
+			created->selector()->customEmojiChosen(
+			) | rpl::on_next([=](ChatHelpers::FileChosen chosen) {
+				const auto info = chosen.document->sticker();
+				if (info
+					&& info->setType == Data::StickersType::Emoji
+					&& !window->session().premium()) {
+					ShowPremiumPreviewBox(
+						window,
+						PremiumFeature::AnimatedEmoji);
+				} else {
+					selectLeadingEmoji();
+					Data::InsertCustomEmoji(input, chosen.document);
+					clearPresetIcon();
+					created->hideAnimated();
+				}
+			}, created->lifetime());
+		}
+		const auto shown = emojiHolder->get();
+		const auto parent = shown->parentWidget();
+		const auto local = parent->mapFromGlobal(
+			toggle->mapToGlobal(QPoint(0, 0)));
+		const auto boxRight = parent->mapFromGlobal(
+			box->mapToGlobal(QPoint(box->width(), 0))).x();
+		const auto right = boxRight - 12;
+		const auto dropDown = local.y() < parent->height() / 2;
+		shown->setDropDown(dropDown);
+		if (dropDown) {
+			shown->moveTopRight(local.y() + toggle->height(), right);
+		} else {
+			shown->moveBottomRight(local.y(), right);
+		}
+		shown->showAnimated();
+	};
+	panel->moreEmojiRequests(
+	) | rpl::on_next([=] {
+		panel->hideAnimated();
+		showEmojiPanel();
+	}, panel->lifetime());
+
 	panel->chosen(
 	) | rpl::filter([=](Ui::FilterIconChosen chosen) {
 		return icon->paintEmoji || (chosen.icon != icon->fallback);
 	}) | rpl::on_next([=](Ui::FilterIconChosen chosen) {
 		startFly(chosen);
 		panel->hideAnimated();
+		// A preset icon replaces the emoji icon.
+		*iconEmoji = QString();
 		const auto rules = data->current();
 		*data = Data::ChatFilter(
 			rules.id(),
@@ -570,6 +680,7 @@ void EditFilterBox(
 		rpl::variable<TextWithEntities> title;
 		rpl::variable<bool> staticTitle;
 		rpl::variable<int> colorIndex;
+		rpl::variable<QString> iconEmoji;
 		base::unique_qptr<ChatHelpers::TabbedPanel> emojiPanel;
 	};
 	const auto owner = &window->session().data();
@@ -581,6 +692,40 @@ void EditFilterBox(
 		.staticTitle = filter.staticTitle(),
 	});
 	state->colorIndex = filter.colorIndex().value_or(kNoTag);
+	{
+		// An ordinary emoji at the start of the title is the folder icon:
+		// keep it out of the name field and store it separately.
+		auto text = state->title.current();
+		auto hasCustomPrefix = false;
+		for (const auto &e : text.entities) {
+			if (e.offset() == 0 && e.type() == EntityType::CustomEmoji) {
+				hasCustomPrefix = true;
+				break;
+			}
+		}
+		auto length = 0;
+		if (!hasCustomPrefix
+			&& !text.text.isEmpty()
+			&& Ui::Emoji::Find(
+				text.text.constData(),
+				text.text.constData() + text.text.size(),
+				&length)) {
+			const auto emoji = text.text.left(length);
+			while (length < text.text.size() && text.text[length].isSpace()) {
+				++length;
+			}
+			auto rest = TextWithEntities();
+			rest.text = text.text.mid(length);
+			for (auto entity : text.entities) {
+				if (entity.offset() >= length) {
+					entity.shiftLeft(length);
+					rest.entities.push_back(entity);
+				}
+			}
+			state->iconEmoji = emoji;
+			state->title = std::move(rest);
+		}
+	}
 	state->links = owner->chatsFilters().chatlistLinks(filter.id()),
 	state->hasLinks = state->links.value() | rpl::map([=](const auto &v) {
 		return !v.empty();
@@ -776,7 +921,8 @@ void EditFilterBox(
 		window,
 		data,
 		&state->title,
-		&state->staticTitle);
+		&state->staticTitle,
+		&state->iconEmoji);
 
 	constexpr auto kTypes = Flag::Contacts
 		| Flag::NonContacts
@@ -1035,8 +1181,17 @@ void EditFilterBox(
 		const auto staticTitle = !title.entities.isEmpty()
 			&& state->staticTitle.current();
 		const auto rules = data->current();
+		const auto nameEmpty = title.empty();
+		if (const auto emoji = state->iconEmoji.current();
+			!nameEmpty && !emoji.isEmpty()) {
+			const auto shift = int(emoji.size()) + 1;
+			title.text = emoji + ' ' + title.text;
+			for (auto &entity : title.entities) {
+				entity.shiftRight(shift);
+			}
+		}
 		if (Ui::ComputeFieldCharacterCount(name) > kMaxFilterTitleLength
-			|| title.empty()) {
+			|| nameEmpty) {
 			name->showError();
 			box->scrollToY(0);
 			return {};
