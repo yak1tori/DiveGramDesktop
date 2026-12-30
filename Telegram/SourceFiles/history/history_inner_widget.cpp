@@ -69,6 +69,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/reactions/history_view_reactions_selector_keyboard.h"
 #include "history/view/history_view_about_view.h"
 #include "history/view/history_view_add_poll_option.h"
+#include "history/view/history_view_bot_thread_button.h"
 #include "history/view/history_view_context_menu.h"
 #include "history/view/history_view_copy_selection.h"
 #include "history/view/history_view_cursor_state.h"
@@ -148,7 +149,6 @@ namespace {
 
 constexpr auto kScrollDateHideTimeout = 1000;
 constexpr auto kScrollDateHideOnDayCrossingTimeout = crl::time(3000);
-constexpr auto kUnloadHeavyPartsPages = 2;
 constexpr auto kClearUserpicsAfter = 50;
 
 // Helper binary search for an item in a list that is not completely
@@ -255,6 +255,7 @@ public:
 				showInMediaView);
 		}
 	}
+	QRect elementViewport(not_null<const Element*> view) override;
 	bool elementScrollToLocalY(
 			not_null<const Element*> view,
 			int localTop) override {
@@ -370,6 +371,11 @@ public:
 
 };
 
+QRect HistoryMainElementDelegate::elementViewport(
+		not_null<const Element*> view) {
+	return _widget ? _widget->elementViewport(view) : QRect();
+}
+
 HistoryInner::HistoryInner(
 	not_null<HistoryWidget*> historyWidget,
 	not_null<Ui::ElasticScroll*> scroll,
@@ -418,6 +424,10 @@ HistoryInner::HistoryInner(
 , _scrollDateCheck([this] { scrollDateCheck(); })
 , _scrollDateHideTimer([this] { scrollDateHideByTimer(); }) {
 	hide();
+	HistoryView::BotThreadButton::TrackLastTopic(
+		_history,
+		[=] { _widget->updateHistoryGeometry(); },
+		lifetime());
 	_history->delegateMixin()->setCurrent(this);
 	if (_migrated) {
 		_migrated->delegateMixin()->setCurrent(this);
@@ -450,6 +460,7 @@ HistoryInner::HistoryInner(
 			update();
 		}
 	}, lifetime());
+	Dialogs::Ui::SubscribeToVideoUserpicsPowerSaving(this, &_videoUserpics);
 
 	using PlayRequest = ChatHelpers::EmojiInteractionPlayRequest;
 	_controller->emojiInteractions().playRequests(
@@ -771,7 +782,8 @@ void HistoryInner::setupSwipeReplyAndBack() {
 				data.cursorPosition,
 				view);
 			const auto canSendReply = CanSendReply(item);
-			const auto canReply = (canSendReply || item->allowsForward());
+			const auto canReply = !IsAnchoredEphemeral(item)
+				&& (canSendReply || item->allowsForward());
 			if (!canReply) {
 				return true;
 			}
@@ -781,6 +793,7 @@ void HistoryInner::setupSwipeReplyAndBack() {
 			const auto viewItemId = view->data()->fullId();
 			const auto itemId = item->fullId();
 			result.msgBareId = viewItemId.msg.bare;
+			result.isReply = true;
 			result.callback = [=] {
 				const auto still = show->session().data().message(viewItemId);
 				const auto selected = still
@@ -2409,6 +2422,8 @@ std::unique_ptr<QMimeData> HistoryInner::prepareDrag() {
 		}
 		return TextForMimeData();
 	}();
+	const auto forwardSelection = uponSelected
+		&& (_selected.size() == 1 || !_controller->adaptive().isOneColumn());
 	if (auto mimeData = TextUtilities::MimeDataFromText(selectedText)) {
 		updateDragSelection(nullptr, nullptr, false);
 		_selectScroll.cancel();
@@ -2416,7 +2431,7 @@ std::unique_ptr<QMimeData> HistoryInner::prepareDrag() {
 		if (!urls.isEmpty()) {
 			mimeData->setUrls(urls);
 		}
-		if (uponSelected && !_controller->adaptive().isOneColumn()) {
+		if (forwardSelection) {
 			auto selectedState = getSelectionState();
 			if (selectedState.count > 0 && selectedState.count == selectedState.canForwardCount) {
 				session().data().setMimeForwardIds(
@@ -2433,9 +2448,7 @@ std::unique_ptr<QMimeData> HistoryInner::prepareDrag() {
 			return nullptr;
 		}
 		auto forwardIds = MessageIdsList();
-		const auto tryForwardSelection = uponSelected
-			&& !_controller->adaptive().isOneColumn();
-		const auto forwardSelectionState = tryForwardSelection
+		const auto forwardSelectionState = forwardSelection
 			? getSelectionState()
 			: HistoryView::TopBarWidget::SelectedState();
 		if (forwardSelectionState.count > 0
@@ -3374,9 +3387,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 	};
 
 	const auto addReplyAction = [&](HistoryItem *item) {
-		if (!item
-			|| (!item->isRegular() && !CanReplyToEphemeral(item))
-			|| IsAnchoredEphemeral(item)) {
+		if (!item || !CanReplyToItem(item)) {
 			return;
 		}
 		const auto canSendReply = CanSendReply(item);
@@ -3490,7 +3501,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 					},
 					&st::menuIconCopy);
 			}
-			if (item && !Ui::SkipTranslate(selectedText.rich)) {
+			if (item && !Ui::SkipTranslate(session, selectedText.rich)) {
 				const auto peer = item->history()->peer;
 				_menu->addAction(tr::lng_context_translate_selected({}), [=] {
 					_controller->show(Box(
@@ -3657,14 +3668,18 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 					},
 					&st::menuIconCopy);
 			}
-			if (item && !Ui::SkipTranslate(selectedText.rich)) {
+			if (item && !Ui::SkipTranslate(session, selectedText.rich)) {
 				const auto peer = item->history()->peer;
 				_menu->addAction(tr::lng_context_translate_selected({}), [=] {
+					const auto text = getSelectedText().rich;
+					if (text.empty()) {
+						return;
+					}
 					_controller->show(Box(
 						Ui::TranslateBox,
 						peer,
 						MsgId(),
-						selectedText.rich,
+						text,
 						hasCopyRestrictionForSelected()));
 				}, &st::menuIconTranslate);
 			}
@@ -3727,11 +3742,11 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 							_controller,
 							!pollOptionLink.isEmpty(),
 							canViewMessageStats(item));
-					} else if (const auto contact = media->sharedContact()) {
-						const auto phone = contact->phoneNumber;
-						_menu->addAction(tr::lng_profile_copy_phone(tr::now), [=] {
-							QGuiApplication::clipboard()->setText(phone);
-						}, &st::menuIconCopy);
+					} else if (media->sharedContact()) {
+						HistoryView::AddContactActions(
+							_menu,
+							item,
+							controller);
 					} else if (media->gift()) {
 						HistoryView::AddGiftMessageAction(
 							_menu,
@@ -3764,21 +3779,26 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 							&st::menuIconCopy);
 					}
 					if ((!item->translation() || !_history->translatedTo())
-						&& (view->hasVisibleText() || mediaHasTextForCopy)) {
+						&& (view->hasVisibleText() || mediaHasTextForCopy)
+						&& item->computeUnavailableReason().isEmpty()) {
 						const auto peer = item->history()->peer;
-						const auto itemId = item->id;
 						const auto translate = mediaHasTextForCopy
 							? (HistoryView::TransribedText(item)
 								.append('\n')
 								.append(item->originalText()))
 							: item->originalText();
 						if (!translate.text.isEmpty()
-							&& !Ui::SkipTranslate(translate)) {
+							&& !Ui::SkipTranslate(session, translate)) {
 							_menu->addAction(tr::lng_context_translate(tr::now), [=] {
+								const auto item = session->data().message(itemId);
+								if (!item
+									|| !item->computeUnavailableReason().isEmpty()) {
+									return;
+								}
 								_controller->show(Box(
 									Ui::TranslateBox,
 									peer,
-									mediaHasTextForCopy ? MsgId() : itemId,
+									mediaHasTextForCopy ? MsgId() : itemId.msg,
 									translate,
 									hasRestriction));
 							}, &st::menuIconTranslate);
@@ -4589,6 +4609,16 @@ void HistoryInner::recountHistoryGeometry(bool initial) {
 	}
 
 	updateBotInfo(false);
+	if (_peer->isBot() || _botThreadButton) {
+		const auto last = _history->lastMessage();
+		HistoryView::BotThreadButton::Refresh(
+			_botThreadButton,
+			this,
+			_controller,
+			(last && last->mainView() && _history->loadedAtBottom())
+				? last
+				: nullptr);
+	}
 
 	_history->resizeToWidth(_contentWidth);
 	if (_migrated) {
@@ -4686,7 +4716,6 @@ void HistoryInner::visibleAreaUpdated(int top, int bottom) {
 	_visibleAreaTop = top;
 	_visibleAreaBottom = bottom;
 	markReadMetricsStale();
-	const auto visibleAreaHeight = bottom - top;
 
 	// if history has pending resize events we should not update scrollTopItem
 	if (hasPendingResizedItems()) {
@@ -4728,16 +4757,11 @@ void HistoryInner::visibleAreaUpdated(int top, int bottom) {
 	}
 
 	// Unload lottie animations.
-	const auto pages = kUnloadHeavyPartsPages;
-	const auto from = _visibleAreaTop - pages * visibleAreaHeight;
-	const auto till = _visibleAreaBottom + pages * visibleAreaHeight;
-	session().data().unloadHeavyViewParts(_elementDelegate, from, till);
-	if (_migratedElementDelegate) {
-		session().data().unloadHeavyViewParts(
-			_migratedElementDelegate,
-			from,
-			till);
-	}
+	session().data().unloadHeavyViewParts(
+		_elementDelegate,
+		_migrated ? _migrated->delegateMixin()->delegate().get() : nullptr,
+		top,
+		bottom);
 	checkActivation();
 
 	_emojiInteractions->visibleAreaUpdated(
@@ -4881,6 +4905,9 @@ void HistoryInner::updateSize() {
 	const auto aboutAboveHistory = _aboutView && _aboutView->aboveHistory();
 	const auto aboutBelowHistory = _aboutView && !aboutAboveHistory;
 	auto newHistoryMarginBottom = st::historyPaddingBottom;
+	if (_botThreadButton) {
+		newHistoryMarginBottom += _botThreadButton->reservedHeight();
+	}
 	if (aboutBelowHistory) {
 		accumulate_max(newHistoryMarginBottom, _aboutView->height);
 	}
@@ -4920,6 +4947,12 @@ void HistoryInner::updateSize() {
 	const auto newHeight = _historyMarginTop
 		+ itemsHeight
 		+ _historyMarginBottom;
+	if (_botThreadButton) {
+		_botThreadButton->place(
+			_scroll->width(),
+			_historyMarginTop + itemsHeight + _revealHeight,
+			_isChatWide);
+	}
 	if (width() != _scroll->width() || height() != newHeight) {
 		resize(_scroll->width(), newHeight);
 
@@ -5698,6 +5731,9 @@ void HistoryInner::mouseActionUpdate() {
 					const auto item = view->data();
 					auto barWidth = 0;
 					if (const auto bar = view->Get<HistoryView::ForumThreadBar>()) {
+						if (bar->thread.get() == view->history()) {
+							return false;
+						}
 						barWidth = bar->width;
 					} else {
 						barWidth = _forumThreadBarWidth;
@@ -5982,6 +6018,15 @@ int HistoryInner::itemTop(const Element *view) const {
 			? migratedTop()
 			: -2);
 	return (top < 0) ? top : (top + view->y() + view->block()->y());
+}
+
+QRect HistoryInner::elementViewport(not_null<const Element*> view) const {
+	const auto top = itemTop(view);
+	return (top < 0) ? QRect() : QRect(
+		0,
+		_visibleAreaTop - top,
+		width(),
+		_visibleAreaBottom - _visibleAreaTop);
 }
 
 bool HistoryInner::scrollToElementLocalY(
@@ -6851,21 +6896,34 @@ QAccessible::Role HistoryInner::accessibilityChildSubItemRole() const {
 	return QAccessible::Cell;
 }
 
-QString HistoryInner::accessibilityChildSubItemName(
-		int row,
-		int column) const {
+auto HistoryInner::accessibilitySubItemAt(int row, int column) const
+-> std::optional<HistoryView::MessageSubItem> {
 	const auto barIndex = accessibilityUnreadBarIndex();
 	if (barIndex >= 0 && row == barIndex) {
-		return {};
+		return std::nullopt;
 	}
 	const auto &active = computeActiveColumns(row);
 	if (column < 0 || column >= int(active.size())) {
-		return {};
+		return std::nullopt;
 	}
-	return HistoryView::MessageSubItemLabel(active[column]);
+	return active[column];
 }
 
-QString HistoryInner::accessibilityChildSubItemValue(
+QString HistoryInner::accessibilityChildSubItemDescription(
+		int row,
+		int column) const {
+	const auto item = accessibilitySubItemAt(row, column);
+	return item ? HistoryView::MessageSubItemLabel(*item) : QString();
+}
+
+QString HistoryInner::accessibilityChildSubItemIdentifier(
+		int row,
+		int column) const {
+	const auto item = accessibilitySubItemAt(row, column);
+	return item ? HistoryView::MessageSubItemIdentifier(*item) : QString();
+}
+
+QString HistoryInner::accessibilityChildSubItemName(
 		int row,
 		int column) const {
 	const auto barIndex = accessibilityUnreadBarIndex();

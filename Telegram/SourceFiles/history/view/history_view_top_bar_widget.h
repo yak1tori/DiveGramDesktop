@@ -135,6 +135,7 @@ public:
 		int narrowWidth,
 		float64 narrowRatio);
 	void showPeerMenu();
+	bool startCall();
 
 protected:
 	void paintEvent(QPaintEvent *e) override;
